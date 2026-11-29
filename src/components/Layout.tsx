@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { ChevronRight, House, Lightbulb, ListChecks, LogOut, Network, Plus, Radar, Search, Trash2, UserRound, Users, type LucideIcon } from 'lucide-react'
+import { ChevronRight, FileSpreadsheet, House, Lightbulb, ListChecks, LoaderCircle, LogOut, Network, Plus, Radar, Search, Tags, Trash2, UserRound, Users, type LucideIcon } from 'lucide-react'
 import { useCantidadPendientes } from '../pages/Pendientes'
 import { Campana } from './Campana'
 import { useEsAdmin, useYo } from '../lib/datos'
 import { useUI } from '../lib/ui'
 import { cerrarSesion } from '../lib/acciones'
 import { nombreVisible } from '../lib/formato'
+import { exportarExcel } from '../lib/exportar'
 import { Marca } from './Logo'
 import { Avatar } from './ui'
 import { Hoja } from './Hoja'
@@ -111,6 +112,12 @@ export function Layout({ children }: { children: ReactNode }) {
               <Users className="size-5" /> Miembros
             </NavLink>
           )}
+          {esAdmin && (
+            <NavLink to="/etiquetas" className={claseLateral}>
+              <Tags className="size-5" /> Etiquetas
+            </NavLink>
+          )}
+          <BotonExportar clase={claseLateral({ isActive: false })} />
         </div>
         <NavLink
           to="/perfil"
@@ -200,6 +207,8 @@ export function Layout({ children }: { children: ReactNode }) {
           <ItemMenu a="/perfil" icono={UserRound} texto="Mi perfil y apariencia" />
           <ItemMenu a="/papelera" icono={Trash2} texto="Papelera" />
           {esAdmin && <ItemMenu a="/miembros" icono={Users} texto="Miembros" />}
+          {esAdmin && <ItemMenu a="/etiquetas" icono={Tags} texto="Etiquetas" />}
+          <BotonExportar clase="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[15px] hover:bg-superficie-2 [&_svg]:text-tenue" />
           <button
             type="button"
             onClick={() => void cerrarSesion()}
@@ -213,6 +222,26 @@ export function Layout({ children }: { children: ReactNode }) {
       <Buscador />
       <CrearRegistro />
     </div>
+  )
+}
+
+/** Descarga el Excel con todo (la librería se carga solo al usarla) */
+function BotonExportar({ clase }: { clase: string }) {
+  const [exportando, setExportando] = useState(false)
+  return (
+    <button
+      type="button"
+      disabled={exportando}
+      onClick={async () => {
+        setExportando(true)
+        await exportarExcel()
+        setExportando(false)
+      }}
+      className={`${clase} w-full text-left disabled:opacity-60`}
+    >
+      {exportando ? <LoaderCircle className="size-5 animate-spin" /> : <FileSpreadsheet className="size-5" />}
+      Exportar a Excel
+    </button>
   )
 }
 

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, ExternalLink, FileQuestion, Lightbulb, Pencil, Radar, RotateCcw, Trash2 } from 'lucide-react'
-import { useDatos } from '../lib/datos'
+import { ArrowLeft, Combine, ExternalLink, FileQuestion, History, Lightbulb, Pencil, Radar, RotateCcw, Trash2 } from 'lucide-react'
+import { useDatos, useEsAdmin } from '../lib/datos'
 import { useUI } from '../lib/ui'
 import { promedio, useIndices } from '../lib/indices'
 import {
@@ -19,6 +19,8 @@ import { SeccionPasos } from '../components/Pasos'
 import { SeccionComentarios } from '../components/Comentarios'
 import { EditorEnlaces, SelectorEtiquetas } from '../components/Editores'
 import { Confirmar } from '../components/Hoja'
+import { Historial } from '../components/Historial'
+import { Fusionar } from '../components/Fusionar'
 import { Avatar, Boton, GrupoAvatares, ListaEtiquetas, Vacio } from '../components/ui'
 
 export function FichaOportunidad() {
@@ -38,6 +40,9 @@ function Ficha({ tipo, id }: { tipo: TipoRegistro; id: string }) {
   const navegar = useNavigate()
   const [editando, setEditando] = useState(false)
   const [confirmarPapelera, setConfirmarPapelera] = useState(false)
+  const [verHistorial, setVerHistorial] = useState(false)
+  const [fusionar, setFusionar] = useState(false)
+  const esAdmin = useEsAdmin()
 
   const esOportunidad = tipo === 'oportunidad'
   const lista = esOportunidad ? '/oportunidades' : '/ideas'
@@ -72,7 +77,15 @@ function Ficha({ tipo, id }: { tipo: TipoRegistro; id: string }) {
             <Boton variante="secundario" tamano="sm" icono={Pencil} onClick={() => setEditando(true)}>
               Editar
             </Boton>
-            <Boton variante="fantasma" tamano="sm" icono={Trash2} onClick={() => setConfirmarPapelera(true)} aria-label="Enviar a la papelera">
+            <Boton variante="fantasma" tamano="sm" icono={History} onClick={() => setVerHistorial(true)} aria-label="Historial de cambios" title="Historial de cambios">
+              <span className="hidden sm:inline">Historial</span>
+            </Boton>
+            {esAdmin && (
+              <Boton variante="fantasma" tamano="sm" icono={Combine} onClick={() => setFusionar(true)} aria-label="Fusionar con otro registro" title="Fusionar duplicado">
+                <span className="hidden lg:inline">Fusionar</span>
+              </Boton>
+            )}
+            <Boton variante="fantasma" tamano="sm" icono={Trash2} onClick={() => setConfirmarPapelera(true)} aria-label="Enviar a la papelera" title="Enviar a la papelera">
               <span className="hidden sm:inline">Papelera</span>
             </Boton>
           </div>
@@ -177,6 +190,9 @@ function Ficha({ tipo, id }: { tipo: TipoRegistro; id: string }) {
       <div className="mt-8">
         <SeccionComentarios tipo={tipo} id={id} />
       </div>
+
+      <Historial tipo={tipo} id={id} abierto={verHistorial} onCerrar={() => setVerHistorial(false)} />
+      {esAdmin && <Fusionar tipo={tipo} id={id} abierto={fusionar} onCerrar={() => setFusionar(false)} />}
 
       <Confirmar
         abierta={confirmarPapelera}

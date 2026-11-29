@@ -1,10 +1,11 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Lightbulb, Radar } from 'lucide-react'
+import { CopyCheck, Lightbulb, Radar } from 'lucide-react'
 import { useUI } from '../lib/ui'
 import { crearRegistro } from '../lib/acciones'
 import { avisar } from '../lib/avisos'
-import { TIPOS_OPORTUNIDAD } from '../lib/formato'
+import { TIPOS_OPORTUNIDAD, normalizar } from '../lib/formato'
+import { useDatos } from '../lib/datos'
 import type { TipoOportunidad, TipoRegistro } from '../lib/types'
 import { Hoja } from './Hoja'
 import { Boton } from './ui'
@@ -25,6 +26,32 @@ const TEXTOS = {
   },
 } as const
 
+
+const VACIAS = new Set(['de', 'la', 'el', 'los', 'las', 'en', 'y', 'para', 'con', 'por', 'un', 'una', 'que', 'del', 'al', 'es', 'se', 'su', 'sus', 'lo', 'sin', 'mas', 'muy', 'como', 'app'])
+const palabras = (t: string) => new Set(normalizar(t).split(/[^a-z0-9ñ]+/).filter((p) => p.length > 2 && !VACIAS.has(p)))
+
+/** Registros con un título parecido (para evitar duplicados) */
+function useParecidos(tipo: TipoRegistro, titulo: string) {
+  const oportunidades = useDatos((s) => s.oportunidades)
+  const ideas = useDatos((s) => s.ideas)
+  return useMemo(() => {
+    const nuevas = palabras(titulo)
+    if (normalizar(titulo).trim().length < 4 || !nuevas.size) return []
+    const fuente = Object.values(tipo === 'oportunidad' ? oportunidades : ideas).filter((r) => !r.eliminado_en)
+    return fuente
+      .map((r) => {
+        const otras = palabras(r.titulo)
+        const comunes = [...nuevas].filter((p) => otras.has(p)).length
+        const contiene = normalizar(r.titulo).includes(normalizar(titulo).trim()) || normalizar(titulo).includes(normalizar(r.titulo))
+        return { r, puntaje: contiene ? 1 : comunes / Math.max(1, Math.min(nuevas.size, otras.size)) }
+      })
+      .filter((x) => x.puntaje >= 0.5)
+      .sort((a, b) => b.puntaje - a.puntaje)
+      .slice(0, 3)
+      .map((x) => x.r)
+  }, [tipo, titulo, oportunidades, ideas])
+}
+
 export function CrearRegistro() {
   const crear = useUI((s) => s.crear)
   const cerrar = useUI((s) => s.cerrarCrear)
@@ -34,6 +61,7 @@ export function CrearRegistro() {
   const [titulo, setTitulo] = useState('')
   const [descripcion, setDescripcion] = useState('')
   const [guardando, setGuardando] = useState(false)
+  const parecidos = useParecidos(tipo, titulo)
 
   useEffect(() => {
     if (crear) {
@@ -137,6 +165,30 @@ export function CrearRegistro() {
             value={titulo}
             onChange={(e) => setTitulo(e.target.value)}
           />
+          {parecidos.length > 0 && (
+            <div className="mt-2 rounded-xl bg-[#F59E0B]/12 px-3 py-2 text-sm animate-entrar">
+              <p className="flex items-center gap-1.5 font-medium text-[#B45309] dark:text-[#FBBF24]">
+                <CopyCheck className="size-4" /> ¿Ya existe? Hay {parecidos.length === 1 ? 'una parecida' : 'algunas parecidas'}:
+              </p>
+              <ul className="mt-1 space-y-0.5">
+                {parecidos.map((r) => (
+                  <li key={r.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        cerrar()
+                        navegar(`/${tipo}/${r.id}`)
+                      }}
+                      className="text-left text-texto underline decoration-borde underline-offset-2 hover:decoration-texto"
+                    >
+                      {r.titulo}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1 text-xs text-tenue">Si es lo mismo, mejor complementa la existente. Si no, sigue creando.</p>
+            </div>
+          )}
         </div>
         <div>
           <label htmlFor="nuevo-desc" className="mb-1.5 block text-sm font-medium">

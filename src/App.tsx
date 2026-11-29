@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import type { Session } from '@supabase/supabase-js'
 import { CircleAlert, LogOut, ShieldOff } from 'lucide-react'
@@ -14,8 +14,12 @@ import { Inicio } from './pages/Inicio'
 import { ListaIdeas, ListaOportunidades } from './pages/Listas'
 import { FichaIdea, FichaOportunidad } from './pages/Ficha'
 import { Papelera } from './pages/Papelera'
-import { Mapa } from './pages/Mapa'
 import { Pendientes } from './pages/Pendientes'
+import { Etiquetas } from './pages/Etiquetas'
+import { Cargando } from './components/ui'
+
+// El Mapa (con su librería de gráficos) se descarga solo cuando se abre
+const Mapa = lazy(() => import('./pages/Mapa').then((m) => ({ default: m.Mapa })))
 import { Miembros } from './pages/Miembros'
 import { Perfil } from './pages/Perfil'
 
@@ -88,7 +92,8 @@ function Principal() {
           <Route path="/ideas" element={<ListaIdeas />} />
           <Route path="/oportunidad/:id" element={<FichaOportunidad />} />
           <Route path="/idea/:id" element={<FichaIdea />} />
-          <Route path="/mapa" element={<Mapa />} />
+          <Route path="/mapa" element={<Suspense fallback={<Cargando texto="Cargando el mapa…" />}><Mapa /></Suspense>} />
+          <Route path="/etiquetas" element={<Etiquetas />} />
           <Route path="/pendientes" element={<Pendientes />} />
           <Route path="/papelera" element={<Papelera />} />
           <Route path="/miembros" element={<Miembros />} />

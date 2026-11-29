@@ -293,6 +293,56 @@ export async function crearEtiqueta(nombre: string): Promise<Etiqueta | null> {
   return data as Etiqueta
 }
 
+export async function renombrarEtiqueta(id: string, nombre: string) {
+  const limpio = nombre.trim().replace(/\s+/g, ' ')
+  if (!limpio) return false
+  const { data, error } = await supabase.from('etiquetas').update({ nombre: limpio }).eq('id', id).select().single()
+  if (error) return !!fallo(error)
+  datos().guardarLocal('etiquetas', data)
+  return true
+}
+
+export async function fusionarEtiquetas(origen: string, destino: string) {
+  const { error } = await supabase.rpc('fusionar_etiquetas', { p_origen: origen, p_destino: destino })
+  if (error) return !!fallo(error)
+  await datos().recargar()
+  avisar('Etiquetas fusionadas')
+  return true
+}
+
+export async function borrarEtiqueta(id: string) {
+  const { error } = await supabase.rpc('borrar_etiqueta', { p_id: id })
+  if (error) return !!fallo(error)
+  await datos().recargar()
+  avisar('Etiqueta eliminada')
+  return true
+}
+
+// ---------------------------------------------------------------- Tablero y fusiones
+
+/** Cambia el estado de una idea al instante (tablero); se deshace si falla */
+export async function cambiarEstadoIdea(id: string, estado: Idea['estado']) {
+  const previa = datos().ideas[id]
+  if (!previa || previa.estado === estado) return
+  datos().guardarLocal('ideas', { ...previa, estado })
+  const { data, error } = await supabase.from('ideas').update({ estado }).eq('id', id).select().single()
+  if (error) {
+    datos().guardarLocal('ideas', previa)
+    fallo(error)
+    return
+  }
+  datos().guardarLocal('ideas', data)
+}
+
+/** Administrador: pasa todo del origen al destino y deja el origen en la papelera */
+export async function fusionarRegistros(tipo: TipoRegistro, origen: string, destino: string) {
+  const { error } = await supabase.rpc('fusionar_registros', { p_tipo: tipo, p_origen: origen, p_destino: destino })
+  if (error) return !!fallo(error)
+  await datos().recargar()
+  avisar('Registros fusionados. El duplicado quedó en la papelera.')
+  return true
+}
+
 // ---------------------------------------------------------------- Miembros y perfil
 
 export async function agregarMiembro(email: string, nombre: string): Promise<Miembro | null> {
@@ -309,7 +359,14 @@ export async function quitarMiembro(id: string) {
   return true
 }
 
-export async function actualizarPerfil(cambios: { nombre?: string; color?: string }) {
+export async function enviarCorreoPrueba() {
+  const { error } = await supabase.rpc('enviar_correo_prueba')
+  if (error) return !!fallo(error)
+  avisar('Correo de prueba enviado. Revisa tu bandeja en un minuto.')
+  return true
+}
+
+export async function actualizarPerfil(cambios: { nombre?: string; color?: string; avisos_correo?: boolean }) {
   const yoId = datos().yoId
   if (!yoId) return false
   const { data, error } = await supabase.from('miembros').update(cambios).eq('id', yoId).select().single()

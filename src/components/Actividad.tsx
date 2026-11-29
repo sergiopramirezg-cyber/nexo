@@ -6,7 +6,7 @@ import { Avatar } from './ui'
 
 const ACCIONES_VISIBLES = new Set([
   'crear', 'editar', 'eliminar', 'restaurar', 'borrar', 'enlazar', 'desenlazar', 'votar', 'lo_veo', 'interesa',
-  'comentar', 'agregar_paso', 'completar_paso',
+  'comentar', 'agregar_paso', 'completar_paso', 'fusionar',
 ])
 const TABLAS_OPORTUNIDAD = new Set(['oportunidades', 'votos_oportunidades', 'lo_veo'])
 
@@ -92,6 +92,9 @@ export function FilaActividad({ a }: { a: Actividad }) {
           {typeof d.extracto === 'string' && <span className="mt-0.5 line-clamp-2 block text-tenue">«{d.extracto}»</span>}
         </>
       )
+      break
+    case 'fusionar':
+      contenido = <>fusionó el duplicado «{String(d.origen ?? '')}» en {nombre} <Enlace tipo={tipo} id={a.registro_id} texto={titulo} /></>
       break
     case 'agregar_paso':
       contenido = <>agregó un paso en la idea <Enlace tipo="idea" id={a.registro_id} texto={titulo} />: {String(d.paso ?? '')}</>

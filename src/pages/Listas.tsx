@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Lightbulb, Radar, SearchX } from 'lucide-react'
+import { Columns3, LayoutList, Lightbulb, Radar, SearchX } from 'lucide-react'
 import { useDatos } from '../lib/datos'
 import { activos, compararRanking, useIndices } from '../lib/indices'
 import { useUI } from '../lib/ui'
@@ -8,6 +8,7 @@ import type { Idea, Oportunidad } from '../lib/types'
 import { AvisoFiltros, BarraFiltros, Pildora, useFiltros } from '../components/Filtros'
 import { ICONO_TIPO_OPORTUNIDAD, TarjetaIdea, TarjetaOportunidad } from '../components/Tarjetas'
 import { Boton, Encabezado, Vacio } from '../components/ui'
+import { Tablero } from '../components/Tablero'
 
 function contarEtiquetas(registros: (Oportunidad | Idea)[]) {
   const m = new Map<string, number>()
@@ -132,6 +133,7 @@ export function ListaIdeas() {
   const mapa = useDatos((s) => s.ideas)
   const idx = useIndices()
   const f = useFiltros()
+  const tablero = f.vista === 'tablero'
   const abrirCrear = useUI((s) => s.abrirCrear)
   const coincide = useCoincideTexto()
 
@@ -148,7 +150,7 @@ export function ListaIdeas() {
       (i) =>
         (!f.etiqueta || i.etiquetas.includes(f.etiqueta)) &&
         (!f.autor || i.autor_id === f.autor) &&
-        (!f.estado || i.estado === f.estado) &&
+        (tablero || !f.estado || i.estado === f.estado) &&
         coincide(i, f.q),
     )
     const orden = f.orden ?? 'ranking'
@@ -159,14 +161,37 @@ export function ListaIdeas() {
       if (orden === 'oportunidades') return nOport(b) - nOport(a) || recientes(a, b)
       return compararRanking(idx.votosIdea.get(a.id), idx.votosIdea.get(b.id)) || recientes(a, b)
     })
-  }, [todas, idx, f.etiqueta, f.autor, f.estado, f.q, f.orden, coincide])
+  }, [todas, idx, f.etiqueta, f.autor, f.estado, f.q, f.orden, coincide, tablero])
 
   return (
     <div className="animate-entrar">
       <Encabezado titulo="Ideas" subtitulo="Apps, sistemas, servicios, negocios y proyectos para aprovechar esas oportunidades.">
-        <Boton variante="turquesa" icono={Lightbulb} onClick={() => abrirCrear('idea')} className="hidden sm:inline-flex">
-          Nueva idea
-        </Boton>
+        <div className="flex items-center gap-2">
+          {todas.length > 0 && (
+            <div className="flex rounded-xl bg-superficie-2 p-1" role="group" aria-label="Vista">
+              {([
+                { valor: null, texto: 'Lista', icono: LayoutList },
+                { valor: 'tablero', texto: 'Tablero', icono: Columns3 },
+              ] as const).map(({ valor, texto, icono: Icono }) => {
+                const activa = (f.vista ?? null) === valor
+                return (
+                  <button
+                    key={texto}
+                    type="button"
+                    aria-pressed={activa}
+                    onClick={() => f.cambiar('vista', valor)}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition ${activa ? 'bg-superficie text-texto shadow-suave' : 'text-tenue hover:text-texto'}`}
+                  >
+                    <Icono className="size-4" /> {texto}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+          <Boton variante="turquesa" icono={Lightbulb} onClick={() => abrirCrear('idea')} className="hidden sm:inline-flex">
+            Nueva idea
+          </Boton>
+        </div>
       </Encabezado>
       {todas.length === 0 ? (
         <Vacio icono={Lightbulb} color="turquesa" titulo="Aún no hay ideas" texto="¿Se te ocurre una app, sistema, negocio o proyecto para aprovechar alguna oportunidad?">
@@ -176,7 +201,7 @@ export function ListaIdeas() {
         </Vacio>
       ) : (
         <>
-          <div className="sin-barra -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
+          {!tablero && <div className="sin-barra -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
             <Pildora activa={!f.estado} onClick={() => f.cambiar('estado', null)}>
               Todos los estados
             </Pildora>
@@ -190,10 +215,12 @@ export function ListaIdeas() {
                 {e.etiqueta} <span className="opacity-70">{porEstado.get(e.valor)}</span>
               </Pildora>
             ))}
-          </div>
+          </div>}
           <BarraFiltros ordenes={ORDEN_IDEAS} etiquetasUsadas={contarEtiquetas(todas)} placeholder="Filtrar ideas…" />
           <AvisoFiltros total={todas.length} visibles={visibles.length} />
-          {visibles.length ? (
+          {tablero ? (
+            <Tablero ideas={visibles} />
+          ) : visibles.length ? (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {visibles.map((i) => (
                 <TarjetaIdea key={i.id} idea={i} />

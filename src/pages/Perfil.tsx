@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { Check, LogOut, Monitor, Moon, Smartphone, Sun } from 'lucide-react'
+import { Check, LogOut, Mail, Monitor, Moon, Send, Smartphone, Sun } from 'lucide-react'
 import { useYo } from '../lib/datos'
-import { actualizarPerfil, cerrarSesion } from '../lib/acciones'
+import { actualizarPerfil, cerrarSesion, enviarCorreoPrueba } from '../lib/acciones'
 import { avisar } from '../lib/avisos'
 import { PALETA_MIEMBROS } from '../lib/formato'
 import { guardarTema, leerTema, type Tema } from '../lib/tema'
@@ -13,6 +13,7 @@ export function Perfil() {
   const [color, setColor] = useState(yo?.color ?? PALETA_MIEMBROS[0])
   const [tema, setTema] = useState<Tema>(leerTema())
   const [guardando, setGuardando] = useState(false)
+  const [probando, setProbando] = useState(false)
 
   if (!yo) return null
   const cambio = nombre.trim() !== (yo.nombre ?? '') || color !== yo.color
@@ -71,6 +72,44 @@ export function Perfil() {
           </Boton>
         </div>
       </form>
+
+      <section className="tarjeta p-5">
+        <div className="flex items-start gap-3">
+          <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-violeta/12 text-violeta">
+            <Mail className="size-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="font-semibold">Avisos por correo</h2>
+            <p className="mt-0.5 text-sm text-tenue">Cuando te asignan un paso, cuando uno está por vencer y un resumen cada lunes.</p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={yo.avisos_correo}
+            aria-label="Avisos por correo"
+            onClick={() => void actualizarPerfil({ avisos_correo: !yo.avisos_correo }).then((ok) => ok && avisar(yo.avisos_correo ? 'Avisos por correo desactivados' : 'Avisos por correo activados'))}
+            className={`relative mt-1 inline-flex h-7 w-12 shrink-0 items-center rounded-full transition ${yo.avisos_correo ? 'bg-violeta' : 'bg-borde'}`}
+          >
+            <span className={`inline-block size-5 rounded-full bg-white shadow transition ${yo.avisos_correo ? 'translate-x-6' : 'translate-x-1'}`} />
+          </button>
+        </div>
+        {yo.avisos_correo && (
+          <Boton
+            variante="secundario"
+            tamano="sm"
+            icono={Send}
+            cargando={probando}
+            className="mt-4"
+            onClick={async () => {
+              setProbando(true)
+              await enviarCorreoPrueba()
+              setProbando(false)
+            }}
+          >
+            Enviarme un correo de prueba
+          </Boton>
+        )}
+      </section>
 
       <section className="tarjeta p-5">
         <h2 className="mb-3 font-semibold">Apariencia</h2>

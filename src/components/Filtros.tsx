@@ -24,9 +24,16 @@ export function useFiltros() {
     autor: params.get('autor'),
     estado: params.get('estado'),
     tipo: params.get('tipo'),
+    vista: params.get('vista'),
     orden: params.get('orden'),
     cambiar,
-    limpiar: () => setParams(new URLSearchParams(), { replace: true }),
+    // Quita los filtros pero conserva la vista (lista o tablero)
+    limpiar: () => {
+      const p = new URLSearchParams()
+      const vista = params.get('vista')
+      if (vista) p.set('vista', vista)
+      setParams(p, { replace: true })
+    },
   }
 }
 

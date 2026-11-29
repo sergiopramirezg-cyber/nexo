@@ -1,0 +1,6 @@
+# Configuración mínima para publicar la función de avisos con la CLI de Supabase
+project_id = "nexo"
+
+[functions.avisos]
+# La función no la llama la página: la llama la base de datos y verifica un secreto propio
+verify_jwt = false

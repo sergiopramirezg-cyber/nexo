@@ -9,6 +9,8 @@ export interface Miembro {
   activo: boolean
   user_id: string | null
   ultima_visita: string | null
+  /** Recibe avisos por correo (pasos asignados, vencimientos, resumen semanal) */
+  avisos_correo: boolean
   creado_en: string
 }
 
