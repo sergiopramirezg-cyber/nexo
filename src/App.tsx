@@ -14,6 +14,8 @@ import { Inicio } from './pages/Inicio'
 import { ListaIdeas, ListaOportunidades } from './pages/Listas'
 import { FichaIdea, FichaOportunidad } from './pages/Ficha'
 import { Papelera } from './pages/Papelera'
+import { Mapa } from './pages/Mapa'
+import { Pendientes } from './pages/Pendientes'
 import { Miembros } from './pages/Miembros'
 import { Perfil } from './pages/Perfil'
 
@@ -86,6 +88,8 @@ function Principal() {
           <Route path="/ideas" element={<ListaIdeas />} />
           <Route path="/oportunidad/:id" element={<FichaOportunidad />} />
           <Route path="/idea/:id" element={<FichaIdea />} />
+          <Route path="/mapa" element={<Mapa />} />
+          <Route path="/pendientes" element={<Pendientes />} />
           <Route path="/papelera" element={<Papelera />} />
           <Route path="/miembros" element={<Miembros />} />
           <Route path="/perfil" element={<Perfil />} />

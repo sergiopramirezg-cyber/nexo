@@ -1,7 +1,9 @@
 import { supabase } from './supabase'
 import { useDatos, type Tabla } from './datos'
 import { avisar, mensajeError } from './avisos'
-import type { Etiqueta, Idea, Miembro, Oportunidad, TipoOportunidad, TipoRegistro, Vinculo } from './types'
+import type {
+  Comentario, Etiqueta, Idea, Miembro, Oportunidad, Paso, TipoOportunidad, TipoRegistro, Vinculo,
+} from './types'
 
 const datos = () => useDatos.getState()
 const tablaDe = (tipo: TipoRegistro) => (tipo === 'oportunidad' ? 'oportunidades' : 'ideas')
@@ -170,6 +172,109 @@ export async function desvincular(id: string) {
     })
   }
   return true
+}
+
+// ---------------------------------------------------------------- Comentarios
+
+export async function comentar(tipo: TipoRegistro, id: string, texto: string, menciones: string[]) {
+  const fila = {
+    oportunidad_id: tipo === 'oportunidad' ? id : null,
+    idea_id: tipo === 'idea' ? id : null,
+    texto: texto.trim(),
+    menciones,
+  }
+  const { data, error } = await supabase.from('comentarios').insert(fila).select().single()
+  if (error) return fallo(error)
+  datos().guardarLocal('comentarios', data)
+  return data as Comentario
+}
+
+export async function editarComentario(id: string, texto: string, menciones: string[]) {
+  const { data, error } = await supabase
+    .from('comentarios').update({ texto: texto.trim(), menciones }).eq('id', id).select().single()
+  if (error) return !!fallo(error)
+  datos().guardarLocal('comentarios', data)
+  return true
+}
+
+export async function borrarComentario(id: string) {
+  const { error } = await supabase.from('comentarios').delete().eq('id', id)
+  if (error) return !!fallo(error)
+  datos().quitarLocal('comentarios', id)
+  avisar('Comentario eliminado')
+  return true
+}
+
+// ---------------------------------------------------------------- Próximos pasos
+
+export async function crearPaso(
+  ideaId: string,
+  campos: { descripcion: string; responsable_id: string | null; fecha_limite: string | null },
+) {
+  const { data, error } = await supabase
+    .from('pasos')
+    .insert({ idea_id: ideaId, ...campos, descripcion: campos.descripcion.trim() })
+    .select()
+    .single()
+  if (error) return fallo(error)
+  datos().guardarLocal('pasos', data)
+  return data as Paso
+}
+
+export async function actualizarPaso(id: string, cambios: Partial<Pick<Paso, 'descripcion' | 'responsable_id' | 'fecha_limite' | 'hecho'>>) {
+  const previo = datos().pasos[id]
+  if (previo) datos().guardarLocal('pasos', { ...previo, ...cambios }) // al instante en pantalla
+  const { data, error } = await supabase.from('pasos').update(cambios).eq('id', id).select().single()
+  if (error) {
+    if (previo) datos().guardarLocal('pasos', previo)
+    return !!fallo(error)
+  }
+  datos().guardarLocal('pasos', data)
+  return true
+}
+
+export async function borrarPaso(id: string) {
+  const previo = datos().pasos[id]
+  datos().quitarLocal('pasos', id)
+  const { error } = await supabase.from('pasos').delete().eq('id', id)
+  if (error) {
+    if (previo) datos().guardarLocal('pasos', previo)
+    return !!fallo(error)
+  }
+  if (previo) {
+    avisar('Paso eliminado', 'ok', {
+      texto: 'Deshacer',
+      hacer: () =>
+        void crearPaso(previo.idea_id, {
+          descripcion: previo.descripcion,
+          responsable_id: previo.responsable_id,
+          fecha_limite: previo.fecha_limite,
+        }),
+    })
+  }
+  return true
+}
+
+// ---------------------------------------------------------------- Notificaciones
+
+export async function marcarLeida(id: number) {
+  const n = datos().notificaciones[String(id)]
+  if (!n || n.leida) return
+  datos().guardarLocal('notificaciones', { ...n, leida: true })
+  const { error } = await supabase.from('notificaciones').update({ leida: true }).eq('id', id)
+  if (error) datos().guardarLocal('notificaciones', n)
+}
+
+export async function marcarTodasLeidas() {
+  const yoId = datos().yoId
+  const pendientes = Object.values(datos().notificaciones).filter((n) => !n.leida)
+  if (!yoId || !pendientes.length) return
+  for (const n of pendientes) datos().guardarLocal('notificaciones', { ...n, leida: true })
+  const { error } = await supabase.from('notificaciones').update({ leida: true }).eq('miembro_id', yoId).eq('leida', false)
+  if (error) {
+    for (const n of pendientes) datos().guardarLocal('notificaciones', n)
+    fallo(error)
+  }
 }
 
 // ---------------------------------------------------------------- Etiquetas

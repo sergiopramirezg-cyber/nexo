@@ -96,6 +96,45 @@ export interface Interesado {
   creado_en: string
 }
 
+export interface Comentario {
+  id: string
+  oportunidad_id: string | null
+  idea_id: string | null
+  texto: string
+  menciones: string[]
+  autor_id: string | null
+  creado_en: string
+  editado_en: string | null
+}
+
+/** Próximo paso de una idea */
+export interface Paso {
+  id: string
+  idea_id: string
+  descripcion: string
+  responsable_id: string | null
+  fecha_limite: string | null
+  hecho: boolean
+  hecho_en: string | null
+  hecho_por: string | null
+  creado_por: string | null
+  creado_en: string
+}
+
+export type TipoNotificacion = 'paso_asignado' | 'mencion' | 'comentario' | 'edicion' | 'vinculo'
+
+export interface Notificacion {
+  id: number
+  miembro_id: string
+  tipo: TipoNotificacion
+  actor_id: string | null
+  oportunidad_id: string | null
+  idea_id: string | null
+  detalle: Record<string, unknown> | null
+  leida: boolean
+  creado_en: string
+}
+
 export interface Actividad {
   id: number
   miembro_id: string | null

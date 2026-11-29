@@ -7,6 +7,7 @@ import { alternarInteres, alternarLoVeo, votar } from '../lib/acciones'
 import { estadoInfo, tipoIdeaEtiqueta, tipoOportunidadInfo } from '../lib/formato'
 import { Estrellas } from './Estrellas'
 import { ListaEtiquetas, Pastilla } from './ui'
+import { BarraAvance } from './Pasos'
 
 /** Ícono de cada tipo de oportunidad */
 export const ICONO_TIPO_OPORTUNIDAD: Record<TipoOportunidad, LucideIcon> = {
@@ -127,6 +128,7 @@ export function TarjetaIdea({ idea }: { idea: Idea }) {
   const votos = idx.votosIdea.get(idea.id)
   const marcas = idx.interes.get(idea.id)
   const vinculos = idx.vinculosDeIdea.get(idea.id) ?? []
+  const pasos = idx.pasosDeIdea.get(idea.id) ?? []
   const ruta = `/idea/${idea.id}`
   const tipo = tipoIdeaEtiqueta(idea.tipo)
 
@@ -163,6 +165,11 @@ export function TarjetaIdea({ idea }: { idea: Idea }) {
       <div className="mt-3">
         <ListaEtiquetas ids={idea.etiquetas} base="/ideas" />
       </div>
+      {pasos.length > 0 && (
+        <div className="mt-3">
+          <BarraAvance hechos={pasos.filter((p) => p.hecho).length} total={pasos.length} compacta />
+        </div>
+      )}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <Estrellas
           promedio={promedio(votos)}

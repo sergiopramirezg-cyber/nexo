@@ -79,6 +79,32 @@ export function fechaLarga(fecha: string): string {
   return new Date(fecha).toLocaleString('es-CL', { dateStyle: 'long', timeStyle: 'short' })
 }
 
+/** Fecha de hoy en formato AAAA-MM-DD, según la hora local */
+export function hoyISO(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/** Días entre hoy y una fecha AAAA-MM-DD (negativo si ya pasó) */
+export function diasHasta(fecha: string): number {
+  const [a, m, d] = fecha.split('-').map(Number)
+  const objetivo = new Date(a, m - 1, d).getTime()
+  const h = new Date()
+  const hoy = new Date(h.getFullYear(), h.getMonth(), h.getDate()).getTime()
+  return Math.round((objetivo - hoy) / 86400000)
+}
+
+/** Texto amigable para una fecha límite */
+export function textoFechaLimite(fecha: string): { texto: string; estado: 'vencido' | 'pronto' | 'normal' } {
+  const dias = diasHasta(fecha)
+  if (dias < 0) return { texto: dias === -1 ? 'Venció ayer' : `Venció hace ${-dias} días`, estado: 'vencido' }
+  if (dias === 0) return { texto: 'Vence hoy', estado: 'pronto' }
+  if (dias === 1) return { texto: 'Vence mañana', estado: 'pronto' }
+  if (dias <= 7) return { texto: `Vence en ${dias} días`, estado: 'pronto' }
+  const [a, m, d] = fecha.split('-').map(Number)
+  return { texto: new Date(a, m - 1, d).toLocaleDateString('es-CL', { day: 'numeric', month: 'short' }), estado: 'normal' }
+}
+
 export function decimal(n: number): string {
   return n.toLocaleString('es-CL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 }

@@ -4,7 +4,10 @@ import { useDatos } from '../lib/datos'
 import { haceTiempo, primerNombre } from '../lib/formato'
 import { Avatar } from './ui'
 
-const ACCIONES_VISIBLES = new Set(['crear', 'editar', 'eliminar', 'restaurar', 'borrar', 'enlazar', 'desenlazar', 'votar', 'lo_veo', 'interesa'])
+const ACCIONES_VISIBLES = new Set([
+  'crear', 'editar', 'eliminar', 'restaurar', 'borrar', 'enlazar', 'desenlazar', 'votar', 'lo_veo', 'interesa',
+  'comentar', 'agregar_paso', 'completar_paso',
+])
 const TABLAS_OPORTUNIDAD = new Set(['oportunidades', 'votos_oportunidades', 'lo_veo'])
 
 /** Quita acciones de "deshacer" y agrupa repeticiones (misma persona, acción y registro) */
@@ -81,6 +84,20 @@ export function FilaActividad({ a }: { a: Actividad }) {
       break
     case 'interesa':
       contenido = <>quiere participar en <Enlace tipo="idea" id={a.registro_id} texto={titulo} /></>
+      break
+    case 'comentar':
+      contenido = (
+        <>
+          comentó en {nombre} <Enlace tipo={tipo} id={a.registro_id} texto={titulo} />
+          {typeof d.extracto === 'string' && <span className="mt-0.5 line-clamp-2 block text-tenue">«{d.extracto}»</span>}
+        </>
+      )
+      break
+    case 'agregar_paso':
+      contenido = <>agregó un paso en la idea <Enlace tipo="idea" id={a.registro_id} texto={titulo} />: {String(d.paso ?? '')}</>
+      break
+    case 'completar_paso':
+      contenido = <>completó un paso en la idea <Enlace tipo="idea" id={a.registro_id} texto={titulo} />: {String(d.paso ?? '')}</>
       break
     default:
       contenido = <>hizo un cambio</>

@@ -3,8 +3,8 @@ import type { RealtimeChannel } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import { mensajeError } from './avisos'
 import type {
-  Actividad, Etiqueta, Idea, Interesado, LoVeo, Miembro, Oportunidad,
-  Vinculo, VotoIdea, VotoOportunidad,
+  Actividad, Comentario, Etiqueta, Idea, Interesado, LoVeo, Miembro, Notificacion, Oportunidad,
+  Paso, Vinculo, VotoIdea, VotoOportunidad,
 } from './types'
 
 type Mapa<T> = Record<string, T>
@@ -19,6 +19,10 @@ export interface Colecciones {
   votos_ideas: Mapa<VotoIdea>
   lo_veo: Mapa<LoVeo>
   interesados: Mapa<Interesado>
+  comentarios: Mapa<Comentario>
+  pasos: Mapa<Paso>
+  /** Solo las del miembro con sesión (la base de datos no entrega las de otros) */
+  notificaciones: Mapa<Notificacion>
 }
 
 export type Tabla = keyof Colecciones
@@ -34,6 +38,9 @@ export const CLAVE: Record<Tabla, (fila: any) => string> = {
   votos_ideas: (f) => `${f.idea_id}:${f.miembro_id}`,
   lo_veo: (f) => `${f.oportunidad_id}:${f.miembro_id}`,
   interesados: (f) => `${f.idea_id}:${f.miembro_id}`,
+  comentarios: (f) => f.id,
+  pasos: (f) => f.id,
+  notificaciones: (f) => String(f.id),
 }
 
 const TABLAS = Object.keys(CLAVE) as Tabla[]
@@ -42,6 +49,7 @@ const MAX_ACTIVIDAD = 300
 const vacias = (): Colecciones => ({
   miembros: {}, etiquetas: {}, oportunidades: {}, ideas: {}, vinculos: {},
   votos_oportunidades: {}, votos_ideas: {}, lo_veo: {}, interesados: {},
+  comentarios: {}, pasos: {}, notificaciones: {},
 })
 
 export interface EstadoDatos extends Colecciones {

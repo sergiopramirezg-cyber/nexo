@@ -15,6 +15,8 @@ import type { Enlace, EstadoIdea, Idea, Oportunidad, TipoIdea, TipoOportunidad, 
 import { Estrellas } from '../components/Estrellas'
 import { BotonMarca, ICONO_TIPO_OPORTUNIDAD, InsigniaEstado, InsigniaTipoOportunidad } from '../components/Tarjetas'
 import { SeccionVinculos } from '../components/Vinculos'
+import { SeccionPasos } from '../components/Pasos'
+import { SeccionComentarios } from '../components/Comentarios'
 import { EditorEnlaces, SelectorEtiquetas } from '../components/Editores'
 import { Confirmar } from '../components/Hoja'
 import { Avatar, Boton, GrupoAvatares, ListaEtiquetas, Vacio } from '../components/ui'
@@ -162,8 +164,18 @@ function Ficha({ tipo, id }: { tipo: TipoRegistro; id: string }) {
         <Lectura tipo={tipo} registro={registro} onEditar={enPapelera ? undefined : () => setEditando(true)} />
       )}
 
+      {!esOportunidad && (
+        <div className="mt-8">
+          <SeccionPasos ideaId={id} bloqueado={enPapelera} />
+        </div>
+      )}
+
       <div className="mt-8">
         <SeccionVinculos tipo={tipo} id={id} bloqueado={enPapelera} />
+      </div>
+
+      <div className="mt-8">
+        <SeccionComentarios tipo={tipo} id={id} />
       </div>
 
       <Confirmar

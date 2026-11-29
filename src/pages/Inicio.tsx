@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Lightbulb, Link2, Radar, Sparkles, Star } from 'lucide-react'
+import { ArrowRight, Lightbulb, Link2, ListChecks, Radar, Sparkles, Star } from 'lucide-react'
 import { useDatos, useYo } from '../lib/datos'
-import { activos, compararRanking, promedio, useIndices } from '../lib/indices'
+import { activos, compararRanking, ordenarPasos, promedio, useIndices } from '../lib/indices'
+import { usePasosActivos } from './Pendientes'
+import { FilaPaso } from '../components/Pasos'
 import { useUI } from '../lib/ui'
 import { decimal, primerNombre } from '../lib/formato'
 import type { Idea, Oportunidad } from '../lib/types'
@@ -121,13 +123,42 @@ export function Inicio() {
           )}
         </section>
 
-        {/* Mejor rankeadas */}
+        {/* Pendientes y mejor rankeadas */}
         <div className="space-y-6 lg:col-span-2">
+          <TusPendientes />
           <Ranking titulo="Oportunidades más relevantes" a="/oportunidades" tipo="oportunidad" lista={topOportunidades} />
           <Ranking titulo="Ideas con más potencial" a="/ideas" tipo="idea" lista={topIdeas} />
         </div>
       </div>
     </div>
+  )
+}
+
+function TusPendientes() {
+  const yoId = useDatos((s) => s.yoId)
+  const activosP = usePasosActivos()
+  const mios = useMemo(
+    () => activosP.filter((p) => !p.hecho && p.responsable_id === yoId).sort(ordenarPasos),
+    [activosP, yoId],
+  )
+  if (!mios.length) return null
+  return (
+    <section className="tarjeta p-5">
+      <div className="flex items-center justify-between">
+        <h2 className="flex items-center gap-2 text-base font-semibold">
+          <ListChecks className="size-5 text-turquesa" /> Tus pendientes
+          <span className="text-sm font-normal text-tenue">{mios.length}</span>
+        </h2>
+        <Link to="/pendientes" className="inline-flex items-center gap-1 text-sm text-tenue hover:text-texto">
+          Ver todos <ArrowRight className="size-4" />
+        </Link>
+      </div>
+      <ul className="mt-1 divide-y divide-borde">
+        {mios.slice(0, 3).map((p) => (
+          <FilaPaso key={p.id} paso={p} mostrarIdea bloqueado />
+        ))}
+      </ul>
+    </section>
   )
 }
 

@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { ChevronRight, House, Lightbulb, LogOut, Plus, Radar, Search, Trash2, UserRound, Users, type LucideIcon } from 'lucide-react'
+import { ChevronRight, House, Lightbulb, ListChecks, LogOut, Network, Plus, Radar, Search, Trash2, UserRound, Users, type LucideIcon } from 'lucide-react'
+import { useCantidadPendientes } from '../pages/Pendientes'
+import { Campana } from './Campana'
 import { useEsAdmin, useYo } from '../lib/datos'
 import { useUI } from '../lib/ui'
 import { cerrarSesion } from '../lib/acciones'
@@ -22,7 +24,23 @@ const PRINCIPAL: ItemNav[] = [
   { a: '/', texto: 'Inicio', icono: House, color: 'text-violeta' },
   { a: '/oportunidades', texto: 'Oportunidades', icono: Radar, color: 'text-coral' },
   { a: '/ideas', texto: 'Ideas', icono: Lightbulb, color: 'text-turquesa' },
+  { a: '/mapa', texto: 'Mapa', icono: Network, color: 'text-violeta' },
+  { a: '/pendientes', texto: 'Pendientes', icono: ListChecks, color: 'text-turquesa' },
 ]
+
+/** Contador rojo pequeño (pendientes) */
+function Contador({ n, flotante }: { n: number; flotante?: boolean }) {
+  if (!n) return null
+  return (
+    <span
+      className={`inline-flex min-w-4 items-center justify-center rounded-full bg-coral px-1 text-[10px] font-bold leading-4 text-white ${
+        flotante ? 'absolute -right-1 -top-1' : 'ml-auto'
+      }`}
+    >
+      {n > 9 ? '9+' : n}
+    </span>
+  )
+}
 
 function claseLateral({ isActive }: { isActive: boolean }) {
   return `flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium transition ${
@@ -36,6 +54,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const abrirBuscar = useUI((s) => s.abrirBuscar)
   const abrirCrear = useUI((s) => s.abrirCrear)
   const editando = useUI((s) => s.editando)
+  const pendientes = useCantidadPendientes()
   const [menu, setMenu] = useState(false)
   const { pathname } = useLocation()
 
@@ -77,6 +96,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 <>
                   <Icono className={`size-5 ${isActive ? color : ''}`} />
                   {texto}
+                  {a === '/pendientes' && <Contador n={pendientes} />}
                 </>
               )}
             </NavLink>
@@ -121,7 +141,11 @@ export function Layout({ children }: { children: ReactNode }) {
             <span className="flex-1 text-left">Buscar oportunidades e ideas…</span>
             <kbd className="rounded-md border border-borde px-1.5 py-0.5 font-sans text-[11px]">Ctrl K</kbd>
           </button>
-          <div className="ml-auto flex items-center gap-1 md:hidden">
+          <div className="ml-auto hidden md:block">
+            <Campana />
+          </div>
+          <div className="ml-auto flex items-center gap-0.5 md:hidden">
+            <Campana />
             <button type="button" onClick={abrirBuscar} aria-label="Buscar" className="rounded-full p-2.5 text-tenue hover:bg-superficie-2">
               <Search className="size-5" />
             </button>
@@ -132,26 +156,27 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 pb-36 pt-5 md:pb-20 md:pt-8">{children}</main>
+      <main className="mx-auto max-w-5xl px-4 pb-36 pt-5 md:pb-32 md:pt-8">{children}</main>
 
       {/* Barra inferior (celular) */}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-borde bg-superficie/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
-        <div className="mx-auto flex max-w-md">
+        <div className="mx-auto flex max-w-lg">
           {PRINCIPAL.map(({ a, texto, icono: Icono, color }) => (
             <NavLink
               key={a}
               to={a}
               end={a === '/'}
               className={({ isActive }) =>
-                `flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[11px] font-medium transition ${isActive ? 'text-texto' : 'text-tenue'}`
+                `flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-medium transition ${isActive ? 'text-texto' : 'text-tenue'}`
               }
             >
               {({ isActive }) => (
                 <>
-                  <span className={`rounded-full px-4 py-1 transition ${isActive ? 'bg-superficie-2' : ''}`}>
+                  <span className={`relative rounded-full px-3 py-1 transition ${isActive ? 'bg-superficie-2' : ''}`}>
                     <Icono className={`size-5 ${isActive ? color : ''}`} />
+                    {a === '/pendientes' && <Contador n={pendientes} flotante />}
                   </span>
-                  {texto}
+                  <span className="max-w-full truncate">{texto}</span>
                 </>
               )}
             </NavLink>
