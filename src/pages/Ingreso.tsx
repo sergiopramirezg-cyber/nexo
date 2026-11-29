@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, Mail } from 'lucide-react'
+import { ArrowLeft, ClipboardPaste, Mail } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { Logo } from '../components/Logo'
 import { Boton } from '../components/ui'
@@ -67,10 +67,23 @@ export function Ingreso() {
     // Si funciona, la app detecta la sesión y entra sola
   }
 
+  // Acepta el código escrito, pegado o sugerido por el teclado; ignora espacios y otros caracteres
   const alEscribirCodigo = (valor: string) => {
-    const limpio = valor.replace(/\D/g, '').slice(0, 8)
+    const limpio = valor.replace(/\D/g, '').slice(0, LARGO_CODIGO)
     setCodigo(limpio)
     if (limpio.length === LARGO_CODIGO) void verificar(limpio)
+  }
+
+  const puedePegar = typeof navigator !== 'undefined' && !!navigator.clipboard?.readText
+  const pegarCodigo = async () => {
+    try {
+      const texto = await navigator.clipboard.readText()
+      const digitos = texto.replace(/\D/g, '')
+      if (digitos.length >= LARGO_CODIGO) alEscribirCodigo(digitos)
+      else setError('No encontramos un código en lo que copiaste. Copia los 6 dígitos del correo e inténtalo de nuevo.')
+    } catch {
+      setError('No pudimos leer lo copiado. Mantén presionado el campo del código y elige «Pegar».')
+    }
   }
 
   return (
@@ -132,19 +145,34 @@ export function Ingreso() {
               </button>
               <div>
                 <p className="text-sm text-tenue">
-                  Enviamos un código a <strong className="text-texto">{correo}</strong>. Si no llega en un minuto, revisa tu carpeta de spam.
+                  Enviamos un código de {LARGO_CODIGO} dígitos a <strong className="text-texto">{correo}</strong>. También
+                  aparece en el asunto del correo, así lo ves en la notificación sin abrirlo. Si no llega en un minuto, revisa spam.
                 </p>
               </div>
-              <input
-                aria-label="Código de acceso"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                autoFocus
-                className="entrada text-center font-display text-3xl font-semibold tracking-[0.4em]"
-                placeholder={'•'.repeat(LARGO_CODIGO)}
-                value={codigo}
-                onChange={(e) => alEscribirCodigo(e.target.value)}
-              />
+              <div className="flex gap-2">
+                <input
+                  aria-label="Código de acceso"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  autoComplete="one-time-code"
+                  autoFocus
+                  className="entrada min-w-0 flex-1 text-center font-display text-3xl font-semibold tracking-[0.35em]"
+                  placeholder={'•'.repeat(LARGO_CODIGO)}
+                  value={codigo}
+                  onChange={(e) => alEscribirCodigo(e.target.value)}
+                />
+                {puedePegar && (
+                  <button
+                    type="button"
+                    onClick={() => void pegarCodigo()}
+                    className="inline-flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl bg-superficie-2 px-3 text-xs font-medium text-tenue transition hover:bg-borde hover:text-texto"
+                  >
+                    <ClipboardPaste className="size-5" />
+                    Pegar
+                  </button>
+                )}
+              </div>
+              <p className="-mt-2 text-xs text-tenue">Si lo copias desde el correo, se ingresa solo al pegarlo.</p>
               {error && <p className="rounded-xl bg-peligro/10 px-3 py-2 text-sm text-peligro">{error}</p>}
               <Boton type="submit" tamano="lg" className="w-full" cargando={cargando} disabled={codigo.length < LARGO_CODIGO}>
                 Entrar
