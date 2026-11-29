@@ -1,0 +1,19 @@
+# Dependencias y compilados
+node_modules/
+dist/
+
+# Datos privados: nunca al repositorio público
+.env.local
+.env.*.local
+supabase/privado/
+NEXO_DEFINICIONES.md
+
+# Configuración local de Claude Code
+.claude/
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+*.log

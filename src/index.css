@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-coral: #FF6B5B;
+  --color-coral-fuerte: #E8503F;
+  --color-turquesa: #14B8A6;
+  --color-turquesa-fuerte: #0E9384;
+  --color-violeta: #7C5CFF;
+  --color-violeta-fuerte: #6846F2;
+  --color-peligro: #E5484D;
+
+  --animate-pop: pop 360ms cubic-bezier(0.3, 1.6, 0.5, 1);
+  --animate-entrar: entrar 260ms ease-out both;
+  --animate-subir: subir 280ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  --animate-aparecer: aparecer 200ms ease-out;
+
+  @keyframes pop {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.4) rotate(-8deg); }
+    100% { transform: scale(1); }
+  }
+  @keyframes entrar {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes subir {
+    from { transform: translateY(100%); }
+    to { transform: none; }
+  }
+  @keyframes aparecer {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}
+
+/* Colores que cambian entre modo claro y oscuro */
+@theme inline {
+  --color-fondo: var(--fondo);
+  --color-superficie: var(--superficie);
+  --color-superficie-2: var(--superficie-2);
+  --color-borde: var(--borde);
+  --color-texto: var(--texto);
+  --color-tenue: var(--tenue);
+  --shadow-suave: var(--sombra-suave);
+  --shadow-elevada: var(--sombra-elevada);
+}
+
+:root {
+  --fondo: #F6F6F9;
+  --superficie: #FFFFFF;
+  --superficie-2: #F0F0F5;
+  --borde: #E6E6EE;
+  --texto: #1C1D24;
+  --tenue: #686B7B;
+  --sombra-suave: 0 1px 2px rgb(20 21 30 / 0.04), 0 4px 14px rgb(20 21 30 / 0.05);
+  --sombra-elevada: 0 2px 6px rgb(20 21 30 / 0.06), 0 18px 40px rgb(20 21 30 / 0.12);
+  --estrella: #F59E0B; /* dorado algo más intenso para que se vea bien sobre blanco */
+  color-scheme: light;
+}
+
+.dark {
+  --fondo: #14151A;
+  --superficie: #1D1E25;
+  --superficie-2: #272832;
+  --borde: #30313C;
+  --texto: #ECEDF3;
+  --tenue: #9A9CAB;
+  --sombra-suave: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 14px rgb(0 0 0 / 0.25);
+  --sombra-elevada: 0 2px 6px rgb(0 0 0 / 0.35), 0 18px 40px rgb(0 0 0 / 0.45);
+  --estrella: #FBBF24;
+  color-scheme: dark;
+}
+
+html,
+body {
+  background: var(--fondo);
+  color: var(--texto);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-violeta) 25%, transparent);
+}
+
+@layer components {
+  .entrada {
+    @apply w-full rounded-xl border border-borde bg-superficie px-3.5 py-2.5 text-[15px] text-texto outline-none transition placeholder:text-tenue/70 focus:border-violeta focus:ring-4 focus:ring-violeta/15;
+  }
+  textarea.entrada {
+    @apply min-h-24 resize-y leading-relaxed;
+  }
+  select.entrada {
+    @apply appearance-none bg-no-repeat pr-9;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    background-position: right 0.75rem center;
+  }
+  .tarjeta {
+    @apply rounded-2xl border border-borde bg-superficie shadow-suave;
+  }
+  .sin-barra {
+    scrollbar-width: none;
+  }
+  .sin-barra::-webkit-scrollbar {
+    display: none;
+  }
+}
