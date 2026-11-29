@@ -61,7 +61,7 @@ function plantilla(saludo: string, cuerpo: string, boton?: { texto: string; ruta
 }
 
 async function enviar(para: string, asunto: string, html: string) {
-  await transporte.sendMail({ from: `"Nexo" <${REMITENTE}>`, to: para, subject: asunto, html })
+  await transporte.sendMail({ from: `"Nexo Ideas" <${REMITENTE}>`, to: para, subject: asunto, html })
 }
 
 const puedeRecibir = (m?: Miembro | null): m is Miembro => !!m && m.activo && m.avisos_correo && !!m.email
