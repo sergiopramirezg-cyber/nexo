@@ -2,6 +2,7 @@ import { supabase } from './supabase'
 import { useDatos, type Tabla } from './datos'
 import { avisar, mensajeError } from './avisos'
 import type {
+  FrecuenciaResumen,
   Comentario, Etiqueta, Idea, Miembro, Oportunidad, Paso, TipoOportunidad, TipoRegistro, Vinculo,
 } from './types'
 
@@ -366,7 +367,7 @@ export async function enviarCorreoPrueba() {
   return true
 }
 
-export async function actualizarPerfil(cambios: { nombre?: string; color?: string; avisos_correo?: boolean }) {
+export async function actualizarPerfil(cambios: { nombre?: string; color?: string; avisos_correo?: boolean; resumen?: FrecuenciaResumen }) {
   const yoId = datos().yoId
   if (!yoId) return false
   const { data, error } = await supabase.from('miembros').update(cambios).eq('id', yoId).select().single()

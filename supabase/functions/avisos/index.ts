@@ -1,8 +1,9 @@
 // Nexo · Función de avisos por correo (Supabase Edge Function)
 // La llama la propia base de datos (nunca la página):
-//   - "inmediato": al asignarte un paso
+//   - "inmediato": al asignarte un paso o mencionarte
 //   - "diario":    recordatorio de pasos que vencen hoy o mañana
-//   - "semanal":   resumen de novedades de los últimos 7 días
+//   - "novedades": resumen diario de lo que hicieron los demás (quien eligió "diario")
+//   - "semanal":   resumen de novedades de los últimos 7 días (quien eligió "semanal")
 //   - "prueba":    correo de prueba pedido desde el perfil
 // Secretos necesarios en Supabase: GMAIL_APP_PASSWORD (contraseña de aplicación de nexo.ideas.app@gmail.com)
 
@@ -24,7 +25,7 @@ const transporte = nodemailer.createTransport({
   auth: { user: REMITENTE, pass: (Deno.env.get('GMAIL_APP_PASSWORD') ?? '').replace(/\s/g, '') },
 })
 
-interface Miembro { id: string; email: string; nombre: string | null; activo: boolean; avisos_correo: boolean }
+interface Miembro { id: string; email: string; nombre: string | null; activo: boolean; avisos_correo: boolean; resumen: 'diario' | 'semanal' | 'ninguno' }
 
 const responder = (datos: unknown, status = 200) =>
   new Response(JSON.stringify(datos), { status, headers: { 'Content-Type': 'application/json' } })
@@ -56,26 +57,39 @@ function plantilla(saludo: string, cuerpo: string, boton?: { texto: string; ruta
   <p style="margin:0 0 16px;font-size:16px;">${esc(saludo)}</p>
   ${cuerpo}
   ${boton ? `<p style="margin:28px 0 0;"><a href="${URL_APP}#${boton.ruta}" style="display:inline-block;background:#7C5CFF;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:12px;">${esc(boton.texto)}</a></p>` : ''}
-  <p style="margin:32px 0 0;font-size:12px;color:#8b8fa3;">Puedes desactivar estos avisos en Nexo → Mi perfil → Avisos por correo.</p>
+  <p style="margin:32px 0 0;font-size:12px;color:#8b8fa3;">Puedes cambiar la frecuencia o desactivar estos avisos en Nexo → Mi perfil → Avisos por correo.</p>
 </div>`
 }
 
 async function enviar(para: string, asunto: string, html: string) {
   await transporte.sendMail({ from: `"Nexo Ideas" <${REMITENTE}>`, to: para, subject: asunto, html })
+  // Registro de envíos (sin el correo completo) para poder verificar en los logs
+  console.log(`Correo enviado a ${para.slice(0, 3)}…@${para.split('@')[1] ?? ''}: ${asunto}`)
 }
 
 const puedeRecibir = (m?: Miembro | null): m is Miembro => !!m && m.activo && m.avisos_correo && !!m.email
 
-// ---------------------------------------------------------------- Aviso inmediato: te asignaron un paso
+// ---------------------------------------------------------------- Aviso inmediato: te asignaron un paso o te mencionaron
 
 async function inmediato(notificacionId: number) {
   const { data: n } = await supa.from('notificaciones').select('*').eq('id', notificacionId).maybeSingle()
-  if (!n || n.tipo !== 'paso_asignado' || n.correo_enviado_en) return { enviado: false, motivo: 'no aplica' }
+  if (!n || !['paso_asignado', 'mencion'].includes(n.tipo) || n.correo_enviado_en) return { enviado: false, motivo: 'no aplica' }
   const { data: m } = await supa.from('miembros').select('*').eq('id', n.miembro_id).maybeSingle()
   if (!puedeRecibir(m)) return { enviado: false, motivo: 'avisos desactivados' }
   const { data: actor } = n.actor_id ? await supa.from('miembros').select('nombre,email').eq('id', n.actor_id).maybeSingle() : { data: null }
 
   const d = (n.detalle ?? {}) as Record<string, string | null>
+  if (n.tipo === 'mencion') {
+    const esOportunidad = !!n.oportunidad_id
+    const cuerpo = `
+    <p style="margin:0 0 16px;font-size:15px;">${esc(nombreDe(actor))} te mencionó en ${esOportunidad ? 'la oportunidad' : 'la idea'} <strong>${esc(d.titulo)}</strong>:</p>
+    <p style="margin:0 0 12px;padding:14px 16px;background:#F1EEFF;border-radius:12px;font-size:15px;color:#3b2f80;">«${esc(d.extracto)}»</p>`
+    await enviar(m.email, `${nombreDe(actor)} te mencionó en Nexo`, plantilla(`Hola, ${primerNombre(m)}:`, cuerpo, {
+      texto: 'Responder', ruta: esOportunidad ? `/oportunidad/${n.oportunidad_id}` : `/idea/${n.idea_id}`,
+    }))
+    await supa.from('notificaciones').update({ correo_enviado_en: new Date().toISOString() }).eq('id', n.id)
+    return { enviado: true }
+  }
   const fecha = d.fecha_limite ? `<p style="margin:0 0 8px;font-size:14px;color:#5b6070;">Fecha límite: <strong>${esc(fechaBonita(d.fecha_limite))}</strong></p>` : ''
   const cuerpo = `
     <p style="margin:0 0 16px;font-size:15px;">${esc(nombreDe(actor))} te asignó un paso en la idea <strong>${esc(d.titulo)}</strong>:</p>
@@ -138,7 +152,7 @@ async function semanal() {
 
   let enviados = 0
   for (const m of (miembros ?? []) as Miembro[]) {
-    if (!puedeRecibir(m)) continue
+    if (!puedeRecibir(m) || m.resumen !== 'semanal') continue
     const pendientes = (pasos ?? []).filter((p) => p.responsable_id === m.id).length
     const cuerpo = `
       <p style="margin:0 0 16px;font-size:15px;">Esto pasó en Nexo durante la última semana:</p>
@@ -154,12 +168,127 @@ async function semanal() {
   return { enviados }
 }
 
+// ---------------------------------------------------------------- Resumen diario: lo que hicieron los demás en las últimas 24 horas
+
+const ESTADO_ETIQUETA: Record<string, string> = {
+  propuesta: 'Propuesta', evaluacion: 'En evaluación', desarrollo: 'En desarrollo', lanzada: 'Lanzada', descartada: 'Descartada',
+}
+const CORAL = '#E8503F'
+const TURQUESA = '#0E9384'
+
+interface Accion { miembro_id: string | null; accion: string; tabla: string; registro_id: string | null; detalle: Record<string, unknown> | null; creado_en: string }
+
+// Para probar: { miembro_id } limita el envío a una persona, { horas } amplía la ventana de tiempo
+// y { incluir_propias } muestra también lo que hizo esa persona
+async function novedades(soloMiembro?: string, horas = 24, incluirPropias = false) {
+  const desde = new Date(Date.now() - horas * 3600000).toISOString()
+  const { data: act } = await supa.from('actividad').select('miembro_id,accion,tabla,registro_id,detalle,creado_en')
+    .gte('creado_en', desde)
+    .in('accion', ['crear', 'comentar', 'cambiar_estado', 'enlazar', 'completar_paso'])
+    .order('creado_en', { ascending: false })
+  const acciones = (act ?? []) as Accion[]
+  if (!acciones.length) return { enviados: 0, motivo: 'sin novedades' }
+
+  // Títulos actuales (y se omite lo que ya está en la papelera)
+  const idsDe = (tabla: string, campo?: string) => [...new Set(acciones.flatMap((a) =>
+    campo ? (a.detalle?.[campo] ? [String(a.detalle[campo])] : []) : (a.tabla === tabla && a.registro_id ? [a.registro_id] : [])))]
+  const idsOp = [...new Set([...idsDe('oportunidades'), ...idsDe('', 'oportunidad_id')])]
+  const idsIdea = [...new Set([...idsDe('ideas'), ...idsDe('', 'idea_id')])]
+  const [{ data: ops }, { data: ids }, { data: miembros }] = await Promise.all([
+    idsOp.length ? supa.from('oportunidades').select('id,titulo').is('eliminado_en', null).in('id', idsOp) : Promise.resolve({ data: [] }),
+    idsIdea.length ? supa.from('ideas').select('id,titulo').is('eliminado_en', null).in('id', idsIdea) : Promise.resolve({ data: [] }),
+    supa.from('miembros').select('*'),
+  ])
+  const opDe = new Map((ops ?? []).map((o: { id: string; titulo: string }) => [o.id, o.titulo]))
+  const ideaDe = new Map((ids ?? []).map((i: { id: string; titulo: string }) => [i.id, i.titulo]))
+  const miembroDe = new Map(((miembros ?? []) as Miembro[]).map((m) => [m.id, m]))
+  const quien = (id: string | null) => esc(primerNombre(id ? miembroDe.get(id) : null))
+
+  const enlace = (tipo: 'oportunidad' | 'idea', id: string, titulo: string) =>
+    `<a href="${URL_APP}#/${tipo}/${id}" style="color:${tipo === 'oportunidad' ? CORAL : TURQUESA};text-decoration:none;font-weight:bold;">${esc(titulo)}</a>`
+  const registro = (a: Accion) => {
+    if (!a.registro_id) return null
+    if (a.tabla === 'oportunidades' && opDe.has(a.registro_id)) return enlace('oportunidad', a.registro_id, opDe.get(a.registro_id)!)
+    if (a.tabla === 'ideas' && ideaDe.has(a.registro_id)) return enlace('idea', a.registro_id, ideaDe.get(a.registro_id)!)
+    return null
+  }
+  const seccion = (titulo: string, filas: string[]) => filas.length
+    ? `<p style="margin:18px 0 6px;font-size:13px;font-weight:bold;letter-spacing:.02em;text-transform:uppercase;color:#8b8fa3;">${titulo}</p>
+       <ul style="margin:0;padding-left:20px;font-size:15px;line-height:1.45;">${filas.slice(0, 6).map((f) => `<li style="margin:0 0 8px;">${f}</li>`).join('')}</ul>
+       ${filas.length > 6 ? `<p style="margin:0;font-size:13px;color:#8b8fa3;">y ${filas.length - 6} más en Nexo</p>` : ''}`
+    : ''
+  const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
+
+  let enviados = 0
+  for (const m of (miembros ?? []) as Miembro[]) {
+    if (soloMiembro ? m.id !== soloMiembro || !puedeRecibir(m) : !puedeRecibir(m) || m.resumen !== 'diario') continue
+    const otros = acciones.filter((a) => a.miembro_id && (incluirPropias || a.miembro_id !== m.id))
+
+    const nuevasOp = otros.filter((a) => a.accion === 'crear' && a.tabla === 'oportunidades')
+      .flatMap((a) => { const r = registro(a); return r ? [`${r} <span style="color:#8b8fa3;">· ${quien(a.miembro_id)}</span>`] : [] })
+    const nuevasIdea = otros.filter((a) => a.accion === 'crear' && a.tabla === 'ideas')
+      .flatMap((a) => { const r = registro(a); return r ? [`${r} <span style="color:#8b8fa3;">· ${quien(a.miembro_id)}</span>`] : [] })
+
+    // Comentarios agrupados por registro: quiénes comentaron y el último extracto
+    const porRegistro = new Map<string, Accion[]>()
+    for (const a of otros.filter((a) => a.accion === 'comentar' && a.registro_id)) {
+      porRegistro.set(a.registro_id!, [...(porRegistro.get(a.registro_id!) ?? []), a])
+    }
+    let nComentarios = 0
+    const comentarios = [...porRegistro.values()].flatMap((lista) => {
+      const r = registro(lista[0])
+      if (!r) return []
+      nComentarios += lista.length
+      const autores = [...new Set(lista.map((a) => quien(a.miembro_id)))].join(', ')
+      const extracto = String(lista[0].detalle?.extracto ?? '')
+      return [`${autores}${lista.length > 1 ? ` (${lista.length})` : ''} en ${r}${extracto ? `<br/><span style="font-size:14px;color:#5b6070;">«${esc(extracto)}»</span>` : ''}`]
+    })
+
+    const vistosEstado = new Set<string>()
+    const estados = otros.filter((a) => a.accion === 'cambiar_estado' && a.registro_id && !vistosEstado.has(a.registro_id) && vistosEstado.add(a.registro_id))
+      .flatMap((a) => { const r = registro(a); return r ? [`${r} → <strong>${esc(ESTADO_ETIQUETA[String(a.detalle?.estado)] ?? a.detalle?.estado)}</strong> <span style="color:#8b8fa3;">· ${quien(a.miembro_id)}</span>`] : [] })
+
+    const vinculos = otros.filter((a) => a.accion === 'enlazar').flatMap((a) => {
+      const o = String(a.detalle?.oportunidad_id ?? ''), i = String(a.detalle?.idea_id ?? '')
+      return opDe.has(o) && ideaDe.has(i) ? [`${enlace('idea', i, ideaDe.get(i)!)} responde a ${enlace('oportunidad', o, opDe.get(o)!)} <span style="color:#8b8fa3;">· ${quien(a.miembro_id)}</span>`] : []
+    })
+
+    const pasos = otros.filter((a) => a.accion === 'completar_paso')
+      .flatMap((a) => { const r = registro(a); return r ? [`${quien(a.miembro_id)} completó «${esc(a.detalle?.paso)}» en ${r}`] : [] })
+
+    const total = nuevasOp.length + nuevasIdea.length + comentarios.length + estados.length + vinculos.length + pasos.length
+    if (!total) { console.log(`Sin novedades para ${primerNombre(m)}`); continue }
+
+    const resumenAsunto = [
+      nuevasOp.length && plural(nuevasOp.length, 'oportunidad nueva', 'oportunidades nuevas'),
+      nuevasIdea.length && plural(nuevasIdea.length, 'idea nueva', 'ideas nuevas'),
+      nComentarios && plural(nComentarios, 'comentario', 'comentarios'),
+      estados.length && plural(estados.length, 'idea avanzó', 'ideas avanzaron'),
+      vinculos.length && plural(vinculos.length, 'vínculo nuevo', 'vínculos nuevos'),
+      pasos.length && plural(pasos.length, 'paso completado', 'pasos completados'),
+    ].filter(Boolean) as string[]
+
+    const cuerpo = `
+      <p style="margin:0 0 4px;font-size:15px;">Esto hicieron los demás en Nexo ${horas === 24 ? 'desde ayer' : `en los últimos ${Math.round(horas / 24)} días`}:</p>
+      ${seccion('Oportunidades nuevas', nuevasOp)}
+      ${seccion('Ideas nuevas', nuevasIdea)}
+      ${seccion('Conversaciones', comentarios)}
+      ${seccion('Ideas que cambiaron de estado', estados)}
+      ${seccion('Ideas vinculadas a oportunidades', vinculos)}
+      ${seccion('Pasos completados', pasos)}`
+    await enviar(m.email, `Novedades en Nexo: ${resumenAsunto.slice(0, 2).join(' y ')}`,
+      plantilla(`Hola, ${primerNombre(m)}:`, cuerpo, { texto: 'Abrir Nexo', ruta: '/' }))
+    enviados++
+  }
+  return { enviados }
+}
+
 // ---------------------------------------------------------------- Correo de prueba
 
 async function prueba(miembroId: string) {
   const { data: m } = await supa.from('miembros').select('*').eq('id', miembroId).maybeSingle()
   if (!m?.activo || !m.email) return { enviado: false }
-  const cuerpo = `<p style="margin:0;font-size:15px;">Este es un correo de prueba: los avisos de Nexo están funcionando. Te escribiremos cuando te asignen un paso, cuando uno esté por vencer y con un resumen cada lunes.</p>`
+  const cuerpo = `<p style="margin:0;font-size:15px;">Este es un correo de prueba: los avisos de Nexo están funcionando. Te escribiremos cuando te asignen un paso o te mencionen, cuando un paso esté por vencer y con el resumen de novedades que elegiste en tu perfil.</p>`
   await enviar(m.email, 'Prueba de avisos de Nexo', plantilla(`Hola, ${primerNombre(m)}:`, cuerpo, { texto: 'Abrir Nexo', ruta: '/' }))
   return { enviado: true }
 }
@@ -176,6 +305,7 @@ Deno.serve(async (req) => {
       case 'inmediato': return responder(await inmediato(Number(cuerpo.notificacion_id)))
       case 'diario': return responder(await diario())
       case 'semanal': return responder(await semanal())
+      case 'novedades': return responder(await novedades(cuerpo.miembro_id ? String(cuerpo.miembro_id) : undefined, Number(cuerpo.horas) || 24, cuerpo.incluir_propias === true))
       case 'prueba': return responder(await prueba(String(cuerpo.miembro_id)))
       default: return responder({ error: 'Tipo desconocido' }, 400)
     }

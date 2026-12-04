@@ -3,10 +3,12 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { Bell, BellOff, CheckCheck } from 'lucide-react'
 import { useDatos } from '../lib/datos'
 import { marcarLeida, marcarTodasLeidas } from '../lib/acciones'
-import { haceTiempo, primerNombre } from '../lib/formato'
+import { ESTADOS, haceTiempo, primerNombre } from '../lib/formato'
 import type { Notificacion } from '../lib/types'
 import { Hoja } from './Hoja'
 import { Avatar } from './ui'
+
+const etiquetaEstado = (v?: string | null) => ESTADOS.find((e) => e.valor === v)?.etiqueta ?? v ?? ''
 
 function textoNotificacion(n: Notificacion, actor: string) {
   const d = (n.detalle ?? {}) as Record<string, string | null>
@@ -23,6 +25,10 @@ function textoNotificacion(n: Notificacion, actor: string) {
       return { principal: <><b>{actor}</b> editó {cosa} {titulo}</>, extra: null }
     case 'vinculo':
       return { principal: <><b>{actor}</b> vinculó la idea «{d.idea}» a {titulo}</>, extra: null }
+    case 'respuesta':
+      return { principal: <><b>{actor}</b> también comentó en {titulo}</>, extra: d.extracto }
+    case 'estado_idea':
+      return { principal: <><b>{actor}</b> movió la idea {titulo} a <b>{etiquetaEstado(d.estado)}</b></>, extra: null }
     default:
       return { principal: <><b>{actor}</b> hizo un cambio</>, extra: null }
   }
@@ -83,7 +89,7 @@ export function Campana() {
         {lista.length === 0 ? (
           <div className="flex flex-col items-center py-10 text-center text-tenue">
             <BellOff className="mb-3 size-8" />
-            <p className="text-sm">Aquí te avisaremos cuando te asignen un paso, te mencionen o comenten algo tuyo.</p>
+            <p className="text-sm">Aquí te avisaremos cuando te asignen un paso, te mencionen, comenten algo tuyo o en una conversación donde participas, o avance una idea que te interesa.</p>
           </div>
         ) : (
           <ul className="-mx-2 space-y-1">

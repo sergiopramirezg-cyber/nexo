@@ -5,7 +5,14 @@ import { actualizarPerfil, cerrarSesion, enviarCorreoPrueba } from '../lib/accio
 import { avisar } from '../lib/avisos'
 import { PALETA_MIEMBROS } from '../lib/formato'
 import { guardarTema, leerTema, type Tema } from '../lib/tema'
+import type { FrecuenciaResumen } from '../lib/types'
 import { Avatar, Boton, Encabezado } from '../components/ui'
+
+const FRECUENCIAS: { valor: FrecuenciaResumen; texto: string; detalle: string; aviso: string }[] = [
+  { valor: 'diario', texto: 'Diario', detalle: 'Cada mañana', aviso: 'Recibirás las novedades cada mañana' },
+  { valor: 'semanal', texto: 'Semanal', detalle: 'Los lunes', aviso: 'Recibirás las novedades los lunes' },
+  { valor: 'ninguno', texto: 'Ninguno', detalle: 'Sin resumen', aviso: 'Ya no recibirás el resumen de novedades' },
+]
 
 export function Perfil() {
   const yo = useYo()
@@ -80,7 +87,7 @@ export function Perfil() {
           </span>
           <div className="min-w-0 flex-1">
             <h2 className="font-semibold">Avisos por correo</h2>
-            <p className="mt-0.5 text-sm text-tenue">Cuando te asignan un paso, cuando uno está por vencer y un resumen cada lunes.</p>
+            <p className="mt-0.5 text-sm text-tenue">Cuando te asignan un paso o te mencionan, cuando un paso está por vencer y un resumen de novedades (solo cuando las hay).</p>
           </div>
           <button
             type="button"
@@ -93,6 +100,28 @@ export function Perfil() {
             <span className={`inline-block size-5 rounded-full bg-white shadow transition ${yo.avisos_correo ? 'translate-x-6' : 'translate-x-1'}`} />
           </button>
         </div>
+        {yo.avisos_correo && (
+          <div className="mt-5">
+            <span className="mb-2 block text-sm font-medium">Resumen de novedades</span>
+            <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Resumen de novedades">
+              {FRECUENCIAS.map((f) => (
+                <button
+                  key={f.valor}
+                  type="button"
+                  role="radio"
+                  aria-checked={yo.resumen === f.valor}
+                  onClick={() => yo.resumen !== f.valor && void actualizarPerfil({ resumen: f.valor }).then((ok) => ok && avisar(f.aviso))}
+                  className={`rounded-2xl border-2 px-2 py-2.5 text-center transition ${
+                    yo.resumen === f.valor ? 'border-violeta bg-violeta/8' : 'border-borde hover:border-violeta/40'
+                  }`}
+                >
+                  <span className={`block text-sm font-semibold ${yo.resumen === f.valor ? 'text-texto' : 'text-tenue'}`}>{f.texto}</span>
+                  <span className="mt-0.5 block text-xs leading-tight text-tenue">{f.detalle}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {yo.avisos_correo && (
           <Boton
             variante="secundario"

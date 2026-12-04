@@ -13,6 +13,9 @@ import { Logo } from '../components/Logo'
 import { Boton } from '../components/ui'
 import { InsigniaEstado, InsigniaTipoOportunidad } from '../components/Tarjetas'
 
+type VistaActividad = 'nuevo' | 'todo' | 'demas'
+const POR_PAGINA = 15
+
 function saludo() {
   const h = new Date().getHours()
   return h < 6 ? 'Buenas noches' : h < 12 ? 'Buenos días' : h < 20 ? 'Buenas tardes' : 'Buenas noches'
@@ -27,7 +30,8 @@ export function Inicio() {
   const yoId = useDatos((s) => s.yoId)
   const abrirCrear = useUI((s) => s.abrirCrear)
   const idx = useIndices()
-  const [verTodo, setVerTodo] = useState(false)
+  const [vista, setVista] = useState<VistaActividad | null>(null)
+  const [cuantas, setCuantas] = useState(POR_PAGINA)
 
   const oportunidades = useMemo(() => activos(oportunidadesMapa), [oportunidadesMapa])
   const ideas = useMemo(() => activos(ideasMapa), [ideasMapa])
@@ -40,7 +44,8 @@ export function Inicio() {
     const desde = visitaAnterior ?? ''
     return filtrarActividad(actividad.filter((a) => a.miembro_id !== yoId && a.creado_en > desde))
   }, [actividad, visitaAnterior, yoId])
-  const recientes = useMemo(() => filtrarActividad(actividad).slice(0, 6), [actividad])
+  const todas = useMemo(() => filtrarActividad(actividad), [actividad])
+  const deLosDemas = useMemo(() => todas.filter((a) => a.miembro_id !== yoId), [todas, yoId])
 
   const topOportunidades = useMemo(
     () => [...oportunidades].sort((a, b) => compararRanking(idx.votosOportunidad.get(a.id), idx.votosOportunidad.get(b.id)) || b.creado_en.localeCompare(a.creado_en)).slice(0, 3),
@@ -78,7 +83,14 @@ export function Inicio() {
     )
   }
 
-  const listaNovedades = verTodo ? novedades : novedades.slice(0, 6)
+  // Por defecto: lo nuevo desde tu última visita, si hay; si no, toda la actividad
+  const vistaActual: VistaActividad = vista ?? (novedades.length ? 'nuevo' : 'todo')
+  const listaCompleta = vistaActual === 'nuevo' ? novedades : vistaActual === 'demas' ? deLosDemas : todas
+  const lista = listaCompleta.slice(0, cuantas)
+  const elegirVista = (v: VistaActividad) => {
+    setVista(v)
+    setCuantas(POR_PAGINA)
+  }
 
   return (
     <div className="space-y-6 animate-entrar">
@@ -101,24 +113,49 @@ export function Inicio() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
-        {/* Novedades */}
+        {/* Actividad del grupo */}
         <section className="tarjeta p-5 lg:col-span-3">
-          <h2 className="flex items-center gap-2 text-lg font-semibold">
-            <Sparkles className="size-5 text-violeta" />
-            {novedades.length ? 'Novedades desde tu última visita' : 'Actividad reciente'}
-          </h2>
-          {(novedades.length ? listaNovedades : recientes).length ? (
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <h2 className="flex items-center gap-2 text-lg font-semibold">
+              <Sparkles className="size-5 text-violeta" />
+              Actividad
+            </h2>
+            <div className="flex gap-1 rounded-full bg-superficie-2 p-1 text-xs font-medium" role="tablist" aria-label="Filtrar actividad">
+              {([
+                ...(novedades.length ? [{ valor: 'nuevo', texto: `Nuevo · ${novedades.length}` }] : []),
+                { valor: 'todo', texto: 'Todo' },
+                { valor: 'demas', texto: 'De los demás' },
+              ] as { valor: VistaActividad; texto: string }[]).map((o) => (
+                <button
+                  key={o.valor}
+                  type="button"
+                  role="tab"
+                  aria-selected={vistaActual === o.valor}
+                  onClick={() => elegirVista(o.valor)}
+                  className={`rounded-full px-3 py-1.5 transition ${
+                    vistaActual === o.valor ? 'bg-superficie text-texto shadow-suave' : 'text-tenue hover:text-texto'
+                  }`}
+                >
+                  {o.texto}
+                </button>
+              ))}
+            </div>
+          </div>
+          {vistaActual === 'nuevo' && <p className="mt-1 text-xs text-tenue">Lo que hicieron los demás desde tu última visita.</p>}
+          {lista.length ? (
             <ul className="mt-2 divide-y divide-borde">
-              {(novedades.length ? listaNovedades : recientes).map((a) => (
+              {lista.map((a) => (
                 <FilaActividad key={a.id} a={a} />
               ))}
             </ul>
           ) : (
-            <p className="mt-3 text-sm text-tenue">Todavía no hay actividad.</p>
+            <p className="mt-3 text-sm text-tenue">
+              {vistaActual === 'demas' ? 'Los demás todavía no han registrado actividad.' : 'Todavía no hay actividad.'}
+            </p>
           )}
-          {novedades.length > 6 && (
-            <button type="button" onClick={() => setVerTodo(!verTodo)} className="mt-2 text-sm font-medium text-violeta">
-              {verTodo ? 'Ver menos' : `Ver las ${novedades.length} novedades`}
+          {listaCompleta.length > cuantas && (
+            <button type="button" onClick={() => setCuantas(cuantas + POR_PAGINA)} className="mt-2 text-sm font-medium text-violeta">
+              Ver más ({listaCompleta.length - cuantas})
             </button>
           )}
         </section>

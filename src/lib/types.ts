@@ -1,4 +1,5 @@
 export type Rol = 'miembro' | 'admin'
+export type FrecuenciaResumen = 'diario' | 'semanal' | 'ninguno'
 
 export interface Miembro {
   id: string
@@ -9,8 +10,10 @@ export interface Miembro {
   activo: boolean
   user_id: string | null
   ultima_visita: string | null
-  /** Recibe avisos por correo (pasos asignados, vencimientos, resumen semanal) */
+  /** Recibe avisos por correo (pasos asignados, menciones, vencimientos y resumen) */
   avisos_correo: boolean
+  /** Frecuencia del resumen de novedades por correo */
+  resumen: FrecuenciaResumen
   creado_en: string
 }
 
@@ -123,7 +126,7 @@ export interface Paso {
   creado_en: string
 }
 
-export type TipoNotificacion = 'paso_asignado' | 'mencion' | 'comentario' | 'edicion' | 'vinculo'
+export type TipoNotificacion = 'paso_asignado' | 'mencion' | 'comentario' | 'edicion' | 'vinculo' | 'respuesta' | 'estado_idea'
 
 export interface Notificacion {
   id: number

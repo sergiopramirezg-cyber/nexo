@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom'
 import type { Actividad } from '../lib/types'
 import { useDatos } from '../lib/datos'
-import { haceTiempo, primerNombre } from '../lib/formato'
+import { ESTADOS, haceTiempo, primerNombre } from '../lib/formato'
 import { Avatar } from './ui'
 
 const ACCIONES_VISIBLES = new Set([
   'crear', 'editar', 'eliminar', 'restaurar', 'borrar', 'enlazar', 'desenlazar', 'votar', 'lo_veo', 'interesa',
-  'comentar', 'agregar_paso', 'completar_paso', 'fusionar',
+  'comentar', 'agregar_paso', 'completar_paso', 'fusionar', 'cambiar_estado',
 ])
 const TABLAS_OPORTUNIDAD = new Set(['oportunidades', 'votos_oportunidades', 'lo_veo'])
 
@@ -90,6 +90,14 @@ export function FilaActividad({ a }: { a: Actividad }) {
         <>
           comentó en {nombre} <Enlace tipo={tipo} id={a.registro_id} texto={titulo} />
           {typeof d.extracto === 'string' && <span className="mt-0.5 line-clamp-2 block text-tenue">«{d.extracto}»</span>}
+        </>
+      )
+      break
+    case 'cambiar_estado':
+      contenido = (
+        <>
+          movió la idea <Enlace tipo="idea" id={a.registro_id} texto={titulo} /> a{' '}
+          <b className="font-semibold">{ESTADOS.find((e) => e.valor === d.estado)?.etiqueta ?? String(d.estado ?? '')}</b>
         </>
       )
       break
