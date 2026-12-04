@@ -20,3 +20,6 @@ desktop.ini
 
 # Archivos temporales de la CLI de Supabase
 supabase/.temp/
+
+# Compilación incremental de TypeScript
+*.tsbuildinfo
