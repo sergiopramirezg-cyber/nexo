@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Columns3, LayoutList, Lightbulb, Radar, SearchX } from 'lucide-react'
+import { Columns3, LayoutGrid, Lightbulb, Radar, Rows3, SearchX } from 'lucide-react'
 import { useDatos } from '../lib/datos'
 import { activos, compararRanking, useIndices } from '../lib/indices'
 import { useUI } from '../lib/ui'
@@ -9,6 +9,25 @@ import { AvisoFiltros, BarraFiltros, Pildora, useFiltros } from '../components/F
 import { ICONO_TIPO_OPORTUNIDAD, TarjetaIdea, TarjetaOportunidad } from '../components/Tarjetas'
 import { Boton, Encabezado, Vacio } from '../components/ui'
 import { Tablero } from '../components/Tablero'
+import {
+  AGRUPAR_IDEAS, AGRUPAR_OPORTUNIDADES, ResumenIdeas, ResumenOportunidades, Segmentos, SelectorAgrupar, useGuardado,
+  type OpcionSegmento,
+} from '../components/Resumen'
+
+/** Vista elegida: la de la dirección (si viene en un enlace) o la última que usó en este dispositivo */
+function useVista<T extends string>(clave: string, validas: readonly T[]): [T, (v: T) => void] {
+  const f = useFiltros()
+  const [guardada, guardar] = useGuardado(clave, validas)
+  const vista = validas.find((v) => v === f.vista) ?? guardada
+  const cambiar = (v: T) => {
+    guardar(v)
+    f.cambiar('vista', v === validas[0] ? null : v)
+  }
+  return [vista, cambiar]
+}
+
+const VISTA_TARJETAS = { valor: 'tarjetas', texto: 'Tarjetas', icono: LayoutGrid } as const
+const VISTA_RESUMEN = { valor: 'resumen', texto: 'Resumen', icono: Rows3 } as const
 
 function contarEtiquetas(registros: (Oportunidad | Idea)[]) {
   const m = new Map<string, number>()
@@ -45,6 +64,8 @@ export function ListaOportunidades() {
   const f = useFiltros()
   const abrirCrear = useUI((s) => s.abrirCrear)
   const coincide = useCoincideTexto()
+  const [vista, cambiarVista] = useVista('nexo-vista-oportunidades', ['tarjetas', 'resumen'] as const)
+  const [agrupar, cambiarAgrupar] = useGuardado('nexo-agrupar-oportunidades', AGRUPAR_OPORTUNIDADES)
 
   const todas = useMemo(() => activos(mapa), [mapa])
   const porTipo = useMemo(() => {
@@ -76,9 +97,16 @@ export function ListaOportunidades() {
   return (
     <div className="animate-entrar">
       <Encabezado titulo="Oportunidades" subtitulo="Dolores, necesidades y oportunidades de negocio que detectamos.">
-        <Boton variante="coral" icono={Radar} onClick={() => abrirCrear('oportunidad')} className="hidden sm:inline-flex">
-          Nueva oportunidad
-        </Boton>
+        <div className="flex items-center gap-2">
+          {todas.length > 0 && (
+            <Segmentos etiqueta="Vista" opciones={[VISTA_TARJETAS, VISTA_RESUMEN]} valor={vista} onCambiar={cambiarVista} />
+          )}
+          <span className="hidden sm:block">
+            <Boton variante="coral" icono={Radar} onClick={() => abrirCrear('oportunidad')}>
+              Nueva oportunidad
+            </Boton>
+          </span>
+        </div>
       </Encabezado>
       {todas.length === 0 ? (
         <Vacio icono={Radar} color="coral" titulo="Aún no hay oportunidades" texto="Registra algo que te complique la vida, una necesidad que veas en otros o un negocio posible.">
@@ -105,14 +133,19 @@ export function ListaOportunidades() {
           )}
           <BarraFiltros ordenes={ORDEN_OPORTUNIDADES} etiquetasUsadas={contarEtiquetas(todas)} placeholder="Filtrar oportunidades…" />
           <AvisoFiltros total={todas.length} visibles={visibles.length} />
-          {visibles.length ? (
+          {vista === 'resumen' && visibles.length > 0 && (
+            <SelectorAgrupar opciones={AGRUPAR_OPORTUNIDADES} valor={agrupar} onCambiar={cambiarAgrupar} />
+          )}
+          {!visibles.length ? (
+            <Vacio icono={SearchX} titulo="Nada coincide con estos filtros" texto="Prueba con otra palabra o quita los filtros." />
+          ) : vista === 'resumen' ? (
+            <ResumenOportunidades oportunidades={visibles} agrupar={agrupar} />
+          ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {visibles.map((o) => (
                 <TarjetaOportunidad key={o.id} oportunidad={o} />
               ))}
             </div>
-          ) : (
-            <Vacio icono={SearchX} titulo="Nada coincide con estos filtros" texto="Prueba con otra palabra o quita los filtros." />
           )}
         </>
       )}
@@ -129,11 +162,19 @@ const ORDEN_IDEAS = [
   { valor: 'oportunidades', texto: 'Aprovechan más oportunidades' },
 ]
 
+const VISTAS_IDEAS: OpcionSegmento<'tarjetas' | 'tablero' | 'resumen'>[] = [
+  VISTA_TARJETAS,
+  { valor: 'tablero', texto: 'Tablero', icono: Columns3 },
+  VISTA_RESUMEN,
+]
+
 export function ListaIdeas() {
   const mapa = useDatos((s) => s.ideas)
   const idx = useIndices()
   const f = useFiltros()
-  const tablero = f.vista === 'tablero'
+  const [vista, cambiarVista] = useVista('nexo-vista-ideas', ['tarjetas', 'tablero', 'resumen'] as const)
+  const [agrupar, cambiarAgrupar] = useGuardado('nexo-agrupar-ideas', AGRUPAR_IDEAS)
+  const tablero = vista === 'tablero'
   const abrirCrear = useUI((s) => s.abrirCrear)
   const coincide = useCoincideTexto()
 
@@ -168,29 +209,13 @@ export function ListaIdeas() {
       <Encabezado titulo="Ideas" subtitulo="Apps, sistemas, servicios, negocios y proyectos para aprovechar esas oportunidades.">
         <div className="flex items-center gap-2">
           {todas.length > 0 && (
-            <div className="flex rounded-xl bg-superficie-2 p-1" role="group" aria-label="Vista">
-              {([
-                { valor: null, texto: 'Lista', icono: LayoutList },
-                { valor: 'tablero', texto: 'Tablero', icono: Columns3 },
-              ] as const).map(({ valor, texto, icono: Icono }) => {
-                const activa = (f.vista ?? null) === valor
-                return (
-                  <button
-                    key={texto}
-                    type="button"
-                    aria-pressed={activa}
-                    onClick={() => f.cambiar('vista', valor)}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition ${activa ? 'bg-superficie text-texto shadow-suave' : 'text-tenue hover:text-texto'}`}
-                  >
-                    <Icono className="size-4" /> {texto}
-                  </button>
-                )
-              })}
-            </div>
+            <Segmentos etiqueta="Vista" opciones={VISTAS_IDEAS} valor={vista} onCambiar={cambiarVista} />
           )}
-          <Boton variante="turquesa" icono={Lightbulb} onClick={() => abrirCrear('idea')} className="hidden sm:inline-flex">
-            Nueva idea
-          </Boton>
+          <span className="hidden sm:block">
+            <Boton variante="turquesa" icono={Lightbulb} onClick={() => abrirCrear('idea')}>
+              Nueva idea
+            </Boton>
+          </span>
         </div>
       </Encabezado>
       {todas.length === 0 ? (
@@ -218,8 +243,13 @@ export function ListaIdeas() {
           </div>}
           <BarraFiltros ordenes={ORDEN_IDEAS} etiquetasUsadas={contarEtiquetas(todas)} placeholder="Filtrar ideas…" />
           <AvisoFiltros total={todas.length} visibles={visibles.length} />
+          {vista === 'resumen' && visibles.length > 0 && (
+            <SelectorAgrupar opciones={AGRUPAR_IDEAS} valor={agrupar} onCambiar={cambiarAgrupar} />
+          )}
           {tablero ? (
             <Tablero ideas={visibles} />
+          ) : vista === 'resumen' && visibles.length ? (
+            <ResumenIdeas ideas={visibles} agrupar={agrupar} />
           ) : visibles.length ? (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {visibles.map((i) => (
