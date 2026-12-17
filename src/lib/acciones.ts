@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import { useDatos, type Tabla } from './datos'
 import { avisar, mensajeError } from './avisos'
+import { borrarImagenes } from './imagenes'
 import type {
   FrecuenciaResumen,
   Comentario, Etiqueta, Idea, Miembro, Oportunidad, Paso, TipoOportunidad, TipoRegistro, Vinculo,
@@ -18,7 +19,7 @@ const fallo = (e: unknown) => {
 
 export async function crearRegistro(
   tipo: TipoRegistro,
-  campos: { titulo: string; descripcion?: string | null; tipoOportunidad?: TipoOportunidad | null },
+  campos: { titulo: string; descripcion?: string | null; tipoOportunidad?: TipoOportunidad | null; imagenes?: string[] },
 ): Promise<Oportunidad | Idea | null> {
   const tabla = tablaDe(tipo)
   const fila: Record<string, unknown> = {
@@ -26,6 +27,7 @@ export async function crearRegistro(
     descripcion: campos.descripcion?.trim() || null,
   }
   if (tipo === 'oportunidad' && campos.tipoOportunidad) fila.tipo = campos.tipoOportunidad
+  if (campos.imagenes?.length) fila.imagenes = campos.imagenes
   const { data, error } = await supabase.from(tabla).insert(fila).select().single()
   if (error) return fallo(error)
   datos().guardarLocal(tabla, data)
@@ -61,17 +63,37 @@ export async function restaurarRegistro(tipo: TipoRegistro, id: string) {
   return ok
 }
 
+/** Imágenes de registros y de sus comentarios (para borrarlas junto con ellos) */
+function imagenesDe(registros: { tipo: TipoRegistro; id: string }[]) {
+  const d = datos()
+  const rutas: string[] = []
+  for (const { tipo, id } of registros) {
+    rutas.push(...((tipo === 'oportunidad' ? d.oportunidades[id] : d.ideas[id])?.imagenes ?? []))
+    for (const c of Object.values(d.comentarios))
+      if ((tipo === 'oportunidad' ? c.oportunidad_id : c.idea_id) === id) rutas.push(...(c.imagenes ?? []))
+  }
+  return rutas
+}
+
 export async function borrarDefinitivo(tipo: TipoRegistro, id: string) {
+  const rutas = imagenesDe([{ tipo, id }])
   const { error } = await supabase.from(tablaDe(tipo)).delete().eq('id', id)
   if (error) return !!fallo(error)
+  void borrarImagenes(rutas)
   await datos().recargar()
   avisar('Eliminada definitivamente')
   return true
 }
 
 export async function vaciarPapelera() {
+  const d = datos()
+  const rutas = imagenesDe([
+    ...Object.values(d.oportunidades).filter((r) => r.eliminado_en).map((r) => ({ tipo: 'oportunidad' as const, id: r.id })),
+    ...Object.values(d.ideas).filter((r) => r.eliminado_en).map((r) => ({ tipo: 'idea' as const, id: r.id })),
+  ])
   const { data, error } = await supabase.rpc('vaciar_papelera')
   if (error) return !!fallo(error)
+  void borrarImagenes(rutas)
   await datos().recargar()
   avisar(`Papelera vaciada: ${data} ${data === 1 ? 'registro eliminado' : 'registros eliminados'}`)
   return true
@@ -177,30 +199,37 @@ export async function desvincular(id: string) {
 
 // ---------------------------------------------------------------- Comentarios
 
-export async function comentar(tipo: TipoRegistro, id: string, texto: string, menciones: string[]) {
-  const fila = {
+export async function comentar(tipo: TipoRegistro, id: string, texto: string, menciones: string[], imagenes: string[] = []) {
+  const fila: Record<string, unknown> = {
     oportunidad_id: tipo === 'oportunidad' ? id : null,
     idea_id: tipo === 'idea' ? id : null,
     texto: texto.trim(),
     menciones,
   }
+  if (imagenes.length) fila.imagenes = imagenes
   const { data, error } = await supabase.from('comentarios').insert(fila).select().single()
   if (error) return fallo(error)
   datos().guardarLocal('comentarios', data)
   return data as Comentario
 }
 
-export async function editarComentario(id: string, texto: string, menciones: string[]) {
-  const { data, error } = await supabase
-    .from('comentarios').update({ texto: texto.trim(), menciones }).eq('id', id).select().single()
+export async function editarComentario(id: string, texto: string, menciones: string[], imagenes?: string[]) {
+  const cambios: Record<string, unknown> = { texto: texto.trim(), menciones }
+  const antes = datos().comentarios[id]?.imagenes ?? []
+  if (imagenes && imagenes.join('|') !== antes.join('|')) cambios.imagenes = imagenes
+  const { data, error } = await supabase.from('comentarios').update(cambios).eq('id', id).select().single()
   if (error) return !!fallo(error)
+  // En un comentario no hay historial: las imágenes quitadas se borran
+  if (imagenes) void borrarImagenes(antes.filter((r) => !imagenes.includes(r)))
   datos().guardarLocal('comentarios', data)
   return true
 }
 
 export async function borrarComentario(id: string) {
+  const rutas = datos().comentarios[id]?.imagenes ?? []
   const { error } = await supabase.from('comentarios').delete().eq('id', id)
   if (error) return !!fallo(error)
+  void borrarImagenes(rutas)
   datos().quitarLocal('comentarios', id)
   avisar('Comentario eliminado')
   return true

@@ -35,6 +35,8 @@ interface RegistroBase {
   descripcion: string | null
   etiquetas: string[]
   enlaces: Enlace[]
+  /** Rutas de imágenes en el almacenamiento (hasta 6) */
+  imagenes: string[]
   autor_id: string | null
   creado_en: string
   editado_por: string | null
@@ -107,6 +109,8 @@ export interface Comentario {
   idea_id: string | null
   texto: string
   menciones: string[]
+  /** Rutas de imágenes en el almacenamiento (hasta 3) */
+  imagenes: string[]
   autor_id: string | null
   creado_en: string
   editado_en: string | null

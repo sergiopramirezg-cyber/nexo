@@ -10,6 +10,8 @@ import type { TipoOportunidad, TipoRegistro } from '../lib/types'
 import { Hoja } from './Hoja'
 import { Boton } from './ui'
 import { ICONO_TIPO_OPORTUNIDAD } from './Tarjetas'
+import { EditorImagenes, useEditorImagenes } from './Imagenes'
+import { MAX_IMAGENES_REGISTRO } from '../lib/imagenes'
 
 const TEXTOS = {
   oportunidad: {
@@ -54,14 +56,21 @@ function useParecidos(tipo: TipoRegistro, titulo: string) {
 
 export function CrearRegistro() {
   const crear = useUI((s) => s.crear)
-  const cerrar = useUI((s) => s.cerrarCrear)
+  const cerrarHoja = useUI((s) => s.cerrarCrear)
   const navegar = useNavigate()
   const [tipo, setTipo] = useState<TipoRegistro>('oportunidad')
   const [tipoOportunidad, setTipoOportunidad] = useState<TipoOportunidad | null>(null)
   const [titulo, setTitulo] = useState('')
   const [descripcion, setDescripcion] = useState('')
+  const [imagenes, setImagenes] = useState<string[]>([])
+  const editorImagenes = useEditorImagenes(imagenes, setImagenes, MAX_IMAGENES_REGISTRO)
   const [guardando, setGuardando] = useState(false)
   const parecidos = useParecidos(tipo, titulo)
+  /** Cerrar sin crear: lo subido se borra */
+  const cerrar = () => {
+    editorImagenes.descartar()
+    cerrarHoja()
+  }
 
   useEffect(() => {
     if (crear) {
@@ -69,6 +78,7 @@ export function CrearRegistro() {
       setTipoOportunidad(null)
       setTitulo('')
       setDescripcion('')
+      setImagenes([])
     }
   }, [crear])
 
@@ -76,10 +86,11 @@ export function CrearRegistro() {
     e.preventDefault()
     if (!titulo.trim()) return
     setGuardando(true)
-    const nuevo = await crearRegistro(tipo, { titulo, descripcion, tipoOportunidad })
+    const nuevo = await crearRegistro(tipo, { titulo, descripcion, tipoOportunidad, imagenes })
     setGuardando(false)
     if (!nuevo) return
-    cerrar()
+    editorImagenes.confirmar()
+    cerrarHoja()
     avisar(TEXTOS[tipo].listo)
     navegar(`/${tipo}/${nuevo.id}`)
   }
@@ -199,9 +210,13 @@ export function CrearRegistro() {
             className="entrada"
             placeholder={t.descripcion}
             value={descripcion}
+            onPaste={editorImagenes.alPegar}
             onChange={(e) => setDescripcion(e.target.value)}
           />
-          <p className="mt-1.5 text-xs text-tenue">Solo el título es obligatorio. El resto lo puede completar cualquiera después.</p>
+          <div className="mt-2">
+            <EditorImagenes editor={editorImagenes} ayuda={false} />
+          </div>
+          <p className="mt-2 text-xs text-tenue">Solo el título es obligatorio. El resto lo puede completar cualquiera después.</p>
         </div>
         <Boton
           type="submit"
@@ -209,9 +224,9 @@ export function CrearRegistro() {
           tamano="lg"
           className="w-full"
           cargando={guardando}
-          disabled={!titulo.trim()}
+          disabled={!titulo.trim() || editorImagenes.ocupado}
         >
-          {t.boton}
+          {editorImagenes.ocupado ? 'Subiendo imagen…' : t.boton}
         </Boton>
       </form>
     </Hoja>

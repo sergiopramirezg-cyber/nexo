@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
-import { MessageCircle, Pencil, Send, Trash2 } from 'lucide-react'
+import { ImagePlus, MessageCircle, Pencil, Send, Trash2 } from 'lucide-react'
 import { useDatos } from '../lib/datos'
 import { useIndices } from '../lib/indices'
 import { borrarComentario, comentar, editarComentario } from '../lib/acciones'
@@ -7,6 +7,9 @@ import { haceTiempo, nombreVisible, normalizar, fechaLarga } from '../lib/format
 import type { Comentario, Miembro, TipoRegistro } from '../lib/types'
 import { Avatar, Boton } from './ui'
 import { Confirmar } from './Hoja'
+import { EditorImagenes, Galeria, useEditorImagenes } from './Imagenes'
+import { enlazar } from './TextoEnlazado'
+import { MAX_IMAGENES_COMENTARIO } from '../lib/imagenes'
 
 /** Busca "@texto" justo antes del cursor para sugerir miembros */
 function mencionEnCurso(texto: string, cursor: number): { inicio: number; consulta: string } | null {
@@ -26,11 +29,11 @@ function TextoConMenciones({ texto, menciones }: { texto: string; menciones: str
   const miembros = useDatos((s) => s.miembros)
   const yoId = useDatos((s) => s.yoId)
   const nombres = menciones.map((id) => miembros[id]).filter(Boolean)
-  if (!nombres.length) return <>{texto}</>
+  if (!nombres.length) return <>{enlazar(texto)}</>
   const patron = new RegExp(`(${nombres.map((m) => `@${nombreVisible(m)}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'g')
   const partes: ReactNode[] = texto.split(patron).map((parte, i) => {
     const m = nombres.find((x) => `@${nombreVisible(x)}` === parte)
-    if (!m) return <Fragment key={i}>{parte}</Fragment>
+    if (!m) return <Fragment key={i}>{enlazar(parte, `${i}-`)}</Fragment>
     return (
       <span key={i} className={`rounded px-0.5 font-semibold ${m.id === yoId ? 'bg-violeta/15 text-violeta' : 'text-violeta'}`}>
         {parte}
@@ -42,11 +45,12 @@ function TextoConMenciones({ texto, menciones }: { texto: string; menciones: str
 
 /** Campo de texto con sugerencias de @menciones */
 function CampoComentario({
-  valorInicial = '', textoBoton, onEnviar, onCancelar, autoFocus,
+  valorInicial = '', imagenesIniciales = [], textoBoton, onEnviar, onCancelar, autoFocus,
 }: {
   valorInicial?: string
+  imagenesIniciales?: string[]
   textoBoton: string
-  onEnviar: (texto: string, menciones: string[]) => Promise<boolean>
+  onEnviar: (texto: string, menciones: string[], imagenes: string[]) => Promise<boolean>
   onCancelar?: () => void
   autoFocus?: boolean
 }) {
@@ -56,7 +60,11 @@ function CampoComentario({
   const [sugerencia, setSugerencia] = useState<{ inicio: number; consulta: string } | null>(null)
   const [marcado, setMarcado] = useState(0)
   const [enviando, setEnviando] = useState(false)
+  const [imagenes, setImagenes] = useState<string[]>(imagenesIniciales)
+  const editor = useEditorImagenes(imagenes, setImagenes, MAX_IMAGENES_COMENTARIO)
+  const selector = useRef<HTMLInputElement>(null)
   const ref = useRef<HTMLTextAreaElement>(null)
+  const vacio = !texto.trim() && !imagenes.length
 
   const candidatos = useMemo(() => {
     if (!sugerencia) return []
@@ -85,11 +93,15 @@ function CampoComentario({
   }
 
   const enviar = async () => {
-    if (!texto.trim() || enviando) return
+    if (vacio || enviando || editor.ocupado) return
     setEnviando(true)
-    const ok = await onEnviar(texto, mencionesEnTexto(texto, activos))
+    const ok = await onEnviar(texto, mencionesEnTexto(texto, activos), imagenes)
     setEnviando(false)
-    if (ok) setTexto('')
+    if (ok) {
+      editor.confirmar()
+      setTexto('')
+      setImagenes([])
+    }
   }
 
   return (
@@ -101,6 +113,9 @@ function CampoComentario({
         autoFocus={autoFocus}
         value={texto}
         maxLength={4000}
+        onPaste={editor.alPegar}
+        onDragOver={(e) => e.dataTransfer.types.includes('Files') && e.preventDefault()}
+        onDrop={editor.alSoltar}
         onChange={(e) => actualizar(e.target.value, e.target.selectionStart)}
         onKeyDown={(e) => {
           if (sugerencia && candidatos.length) {
@@ -128,9 +143,41 @@ function CampoComentario({
           ))}
         </ul>
       )}
+      {(imagenes.length > 0 || editor.ocupado) && (
+        <div className="mt-2">
+          <EditorImagenes editor={editor} chico sinBoton ayuda={false} />
+        </div>
+      )}
       <div className="mt-2 flex items-center justify-end gap-2">
-        {onCancelar && <Boton tamano="sm" variante="fantasma" onClick={onCancelar}>Cancelar</Boton>}
-        <Boton tamano="sm" icono={Send} cargando={enviando} disabled={!texto.trim()} onClick={() => void enviar()}>
+        {imagenes.length + editor.subiendo.length < MAX_IMAGENES_COMENTARIO && (
+          <button
+            type="button"
+            title="Agregar imagen"
+            aria-label="Agregar imagen"
+            onClick={() => selector.current?.click()}
+            className="mr-auto inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-tenue transition hover:bg-superficie-2 hover:text-violeta"
+          >
+            <ImagePlus className="size-5" />
+            <span className="hidden sm:inline">Imagen</span>
+          </button>
+        )}
+        <input
+          ref={selector}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          onChange={(e) => {
+            void editor.agregar([...(e.target.files ?? [])])
+            e.target.value = ''
+          }}
+        />
+        {onCancelar && (
+          <Boton tamano="sm" variante="fantasma" onClick={() => { editor.descartar(); onCancelar() }}>
+            Cancelar
+          </Boton>
+        )}
+        <Boton tamano="sm" icono={Send} cargando={enviando || editor.ocupado} disabled={vacio} onClick={() => void enviar()}>
           {textoBoton}
         </Boton>
       </div>
@@ -173,20 +220,30 @@ function FilaComentario({ c }: { c: Comentario }) {
           <div className="mt-2">
             <CampoComentario
               valorInicial={c.texto}
+              imagenesIniciales={c.imagenes ?? []}
               textoBoton="Guardar"
               autoFocus
               onCancelar={() => setEditando(false)}
-              onEnviar={async (texto, menciones) => {
-                const ok = await editarComentario(c.id, texto, menciones)
+              onEnviar={async (texto, menciones, imagenes) => {
+                const ok = await editarComentario(c.id, texto, menciones, imagenes)
                 if (ok) setEditando(false)
                 return ok
               }}
             />
           </div>
         ) : (
-          <p className="mt-0.5 whitespace-pre-line break-words text-[15px] leading-relaxed">
-            <TextoConMenciones texto={c.texto} menciones={c.menciones} />
-          </p>
+          <>
+            {c.texto && (
+              <p className="mt-0.5 whitespace-pre-line break-words text-[15px] leading-relaxed">
+                <TextoConMenciones texto={c.texto} menciones={c.menciones} />
+              </p>
+            )}
+            {(c.imagenes?.length ?? 0) > 0 && (
+              <div className="mt-2">
+                <Galeria rutas={c.imagenes} chica />
+              </div>
+            )}
+          </>
         )}
       </div>
       <Confirmar
@@ -227,7 +284,7 @@ export function SeccionComentarios({ tipo, id }: { tipo: TipoRegistro; id: strin
         <div className={`py-3 ${lista.length ? 'border-t border-borde' : ''}`}>
           <CampoComentario
             textoBoton="Comentar"
-            onEnviar={async (texto, menciones) => !!(await comentar(tipo, id, texto, menciones))}
+            onEnviar={async (texto, menciones, imagenes) => !!(await comentar(tipo, id, texto, menciones, imagenes))}
           />
         </div>
       </div>

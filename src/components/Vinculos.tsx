@@ -1,3 +1,4 @@
+import { enlazar } from './TextoEnlazado'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Lightbulb, Link2, Pencil, Plus, Radar, Search, Unlink } from 'lucide-react'
@@ -103,7 +104,7 @@ function FilaVinculo({ vinculo, otro, bloqueado }: { vinculo: Vinculo; otro: Tip
               </div>
             </div>
           ) : vinculo.nota ? (
-            <p className="mt-2 whitespace-pre-line rounded-xl bg-superficie-2 px-3 py-2 text-sm">{vinculo.nota}</p>
+            <p className="mt-2 whitespace-pre-line rounded-xl bg-superficie-2 px-3 py-2 text-sm break-words">{enlazar(vinculo.nota)}</p>
           ) : (
             !bloqueado && (
               <button type="button" onClick={() => setEditando(true)} className="mt-1.5 text-sm text-violeta">

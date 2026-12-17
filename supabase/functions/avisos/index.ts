@@ -293,6 +293,26 @@ async function prueba(miembroId: string) {
   return { enviado: true }
 }
 
+// ---------------------------------------------------------------- Respaldo de imágenes
+
+/** Lista de imágenes guardadas con un enlace temporal para descargarlas (lo usa el respaldo diario) */
+async function imagenes() {
+  const archivos: { ruta: string; url: string }[] = []
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await supa.storage.from('imagenes').list('', { limit: 1000, offset: desde, sortBy: { column: 'name', order: 'asc' } })
+    if (error) throw error
+    const nombres = (data ?? []).filter((f) => f.id).map((f) => f.name)
+    if (nombres.length) {
+      const { data: urls, error: e2 } = await supa.storage.from('imagenes').createSignedUrls(nombres, 60 * 60)
+      if (e2) throw e2
+      for (const u of urls ?? []) if (u.signedUrl && u.path) archivos.push({ ruta: u.path, url: u.signedUrl })
+    }
+    if ((data ?? []).length < 1000) break
+  }
+  console.log(`Respaldo de imágenes: ${archivos.length} archivos`)
+  return { archivos }
+}
+
 // ---------------------------------------------------------------- Entrada
 
 Deno.serve(async (req) => {
@@ -307,6 +327,7 @@ Deno.serve(async (req) => {
       case 'semanal': return responder(await semanal())
       case 'novedades': return responder(await novedades(cuerpo.miembro_id ? String(cuerpo.miembro_id) : undefined, Number(cuerpo.horas) || 24, cuerpo.incluir_propias === true))
       case 'prueba': return responder(await prueba(String(cuerpo.miembro_id)))
+      case 'imagenes': return responder(await imagenes())
       default: return responder({ error: 'Tipo desconocido' }, 400)
     }
   } catch (e) {

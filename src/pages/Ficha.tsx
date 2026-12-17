@@ -22,6 +22,9 @@ import { Confirmar } from '../components/Hoja'
 import { Historial } from '../components/Historial'
 import { Fusionar } from '../components/Fusionar'
 import { Avatar, Boton, GrupoAvatares, ListaEtiquetas, Vacio } from '../components/ui'
+import { EditorImagenes, Galeria, useEditorImagenes } from '../components/Imagenes'
+import { enlazar } from '../components/TextoEnlazado'
+import { MAX_IMAGENES_REGISTRO } from '../lib/imagenes'
 
 export function FichaOportunidad() {
   const { id = '' } = useParams()
@@ -235,8 +238,15 @@ function Bloque({ titulo, children, vacio, onEditar }: { titulo: string; childre
   )
 }
 
-const Texto = ({ valor }: { valor: string | null }) => (
-  <p className="whitespace-pre-line text-[15px] leading-relaxed">{valor}</p>
+const Texto = ({ valor }: { valor: string | null }) =>
+  valor ? <p className="whitespace-pre-line break-words text-[15px] leading-relaxed">{enlazar(valor)}</p> : null
+
+/** Descripción con sus imágenes debajo */
+const Descripcion = ({ registro }: { registro: Oportunidad | Idea }) => (
+  <div className="space-y-3">
+    <Texto valor={registro.descripcion} />
+    <Galeria rutas={registro.imagenes ?? []} />
+  </div>
 )
 
 function Lectura({ tipo, registro, onEditar }: { tipo: TipoRegistro; registro: Oportunidad | Idea; onEditar?: () => void }) {
@@ -251,8 +261,8 @@ function Lectura({ tipo, registro, onEditar }: { tipo: TipoRegistro; registro: O
           <Bloque titulo="Tipo" vacio={false}>
             <SelectorTipoOportunidad oportunidad={o} bloqueado={!onEditar} />
           </Bloque>
-          <Bloque titulo="Qué se detectó y por qué importa" vacio={!o.descripcion} onEditar={onEditar}>
-            <Texto valor={o.descripcion} />
+          <Bloque titulo="Qué se detectó y por qué importa" vacio={!o.descripcion && !o.imagenes?.length} onEditar={onEditar}>
+            <Descripcion registro={o} />
           </Bloque>
           <Bloque titulo="A quién afecta o beneficia" vacio={!o.a_quien_afecta} onEditar={onEditar}>
             <Texto valor={o.a_quien_afecta} />
@@ -266,8 +276,8 @@ function Lectura({ tipo, registro, onEditar }: { tipo: TipoRegistro; registro: O
           <Bloque titulo="Estado" vacio={false}>
             <SelectorEstado idea={i} bloqueado={!onEditar} />
           </Bloque>
-          <Bloque titulo="Qué es y cómo funciona" vacio={!i.descripcion} onEditar={onEditar}>
-            <Texto valor={i.descripcion} />
+          <Bloque titulo="Qué es y cómo funciona" vacio={!i.descripcion && !i.imagenes?.length} onEditar={onEditar}>
+            <Descripcion registro={i} />
           </Bloque>
           <Bloque titulo="Cómo generaría ingresos" vacio={!i.ingresos} onEditar={onEditar}>
             <Texto valor={i.ingresos} />
@@ -386,6 +396,8 @@ function Formulario({ tipo, registro, onListo }: { tipo: TipoRegistro; registro:
   const [competencia, setCompetencia] = useState(i.competencia ?? '')
   const [etiquetas, setEtiquetas] = useState<string[]>(registro.etiquetas)
   const [enlaces, setEnlaces] = useState<Enlace[]>(registro.enlaces.length ? registro.enlaces : [])
+  const [imagenes, setImagenes] = useState<string[]>(registro.imagenes ?? [])
+  const editorImagenes = useEditorImagenes(imagenes, setImagenes, MAX_IMAGENES_REGISTRO)
   const [guardando, setGuardando] = useState(false)
   const setEditando = useUI((st) => st.setEditando)
 
@@ -405,6 +417,7 @@ function Formulario({ tipo, registro, onListo }: { tipo: TipoRegistro; registro:
       etiquetas,
       enlaces: enlaces.filter((x) => x.url.trim()).map((x) => ({ titulo: x.titulo.trim(), url: urlSegura(x.url) })),
     }
+    if (imagenes.join('|') !== (registro.imagenes ?? []).join('|')) cambios.imagenes = imagenes
     if (tipo === 'oportunidad') {
       Object.assign(cambios, { tipo: tipoOport || null, a_quien_afecta: limpio(aQuien), ejemplo: limpio(ejemplo) })
     } else {
@@ -413,7 +426,10 @@ function Formulario({ tipo, registro, onListo }: { tipo: TipoRegistro; registro:
     setGuardando(true)
     const ok = await actualizarRegistro(tipo, registro.id, cambios)
     setGuardando(false)
-    if (ok) onListo()
+    if (ok) {
+      editorImagenes.confirmar()
+      onListo()
+    }
   }
 
   return (
@@ -432,7 +448,10 @@ function Formulario({ tipo, registro, onListo }: { tipo: TipoRegistro; registro:
             </select>
           </Campo>
           <Campo etiqueta="Qué se detectó y por qué importa" id="f-desc">
-            <textarea id="f-desc" className="entrada" value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
+            <textarea id="f-desc" className="entrada" value={descripcion} onPaste={editorImagenes.alPegar} onChange={(e) => setDescripcion(e.target.value)} />
+            <div className="mt-2">
+              <EditorImagenes editor={editorImagenes} />
+            </div>
           </Campo>
           <Campo etiqueta="A quién afecta o beneficia" ayuda="Personas, empresas, grupos…" id="f-aquien">
             <textarea id="f-aquien" className="entrada min-h-16" value={aQuien} onChange={(e) => setAQuien(e.target.value)} />
@@ -461,7 +480,10 @@ function Formulario({ tipo, registro, onListo }: { tipo: TipoRegistro; registro:
             </Campo>
           </div>
           <Campo etiqueta="Qué es y cómo funciona" id="f-desc">
-            <textarea id="f-desc" className="entrada" value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
+            <textarea id="f-desc" className="entrada" value={descripcion} onPaste={editorImagenes.alPegar} onChange={(e) => setDescripcion(e.target.value)} />
+            <div className="mt-2">
+              <EditorImagenes editor={editorImagenes} />
+            </div>
           </Campo>
           <Campo etiqueta="Cómo generaría ingresos" id="f-ingresos">
             <textarea id="f-ingresos" className="entrada min-h-16" value={ingresos} onChange={(e) => setIngresos(e.target.value)} />
@@ -478,8 +500,10 @@ function Formulario({ tipo, registro, onListo }: { tipo: TipoRegistro; registro:
         <EditorEnlaces enlaces={enlaces} onCambio={setEnlaces} />
       </Campo>
       <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] -mx-5 -mb-5 flex justify-end gap-2 rounded-b-2xl border-t border-borde bg-superficie/95 px-5 py-3 backdrop-blur md:bottom-0">
-        <Boton variante="secundario" onClick={onListo}>Cancelar</Boton>
-        <Boton type="submit" cargando={guardando} disabled={!titulo.trim()}>Guardar cambios</Boton>
+        <Boton variante="secundario" onClick={() => { editorImagenes.descartar(); onListo() }}>Cancelar</Boton>
+        <Boton type="submit" cargando={guardando} disabled={!titulo.trim() || editorImagenes.ocupado}>
+          {editorImagenes.ocupado ? 'Subiendo imagen…' : 'Guardar cambios'}
+        </Boton>
       </div>
     </form>
   )
